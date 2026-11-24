@@ -1,0 +1,83 @@
+import 'dart:convert';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:sportflix/main.dart';
+import 'package:sportflix/runa_store.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  String? saved;
+  setUp(() {
+    saved = null;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(RunaStore.channel, (call) async {
+      if (call.method == 'read') return saved;
+      saved = call.arguments as String;
+      return null;
+    });
+  });
+
+  testWidgets('Welcome and all primary destinations render on a small phone', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(const RunaFire());
+    await tester.pumpAndSettle();
+    final enter = find.text('Ingresar a Runa Fire');
+    await tester.scrollUntilVisible(enter, 180);
+    await tester.tap(enter);
+    await tester.pumpAndSettle();
+    expect(jsonDecode(saved!)['entered'], true);
+    for (final label in ['Eventos', 'Mi escuadra', 'Comunidad', 'Soporte', 'Inicio']) {
+      await tester.tap(find.descendant(of: find.byType(NavigationBar), matching: find.text(label)));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: label);
+    }
+    await tester.tap(find.byTooltip('Notificaciones'));
+    await tester.pumpAndSettle();
+    expect(find.text('Bienvenido a Runa Fire'), findsOneWidget);
+    expect(jsonDecode(saved!)['read'], true);
+  });
+
+  test('Registration and support drafts survive store recreation', () async {
+    final first = RunaStore();
+    await first.load();
+    expect(await first.save('registration', {'team': 'Amazonia', 'players': []}), true);
+    expect(await first.save('messages', [{'text': 'Consulta'}]), true);
+    final second = RunaStore();
+    await second.load();
+    expect(second.state['registration']['team'], 'Amazonia');
+    expect(second.state['messages'][0]['text'], 'Consulta');
+    first.dispose();
+    second.dispose();
+  });
+
+  testWidgets('Registration rejects duplicate UIDs', (tester) async {
+    await tester.pumpWidget(MaterialApp(home: RegistrationForm(initial: {
+      'team': 'Amazonia',
+      'players': List.generate(4, (i) => {'name': 'Player $i', 'uid': '123456'})
+    })));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Guardar borrador'), 250, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Guardar borrador'));
+    await tester.pumpAndSettle();
+    expect(find.text('Cada integrante debe tener un UID diferente.'), findsWidgets);
+    expect(find.byType(RegistrationForm), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('Failed writes preserve the previous local state', () async {
+    final store = RunaStore();
+    store.state = {'entered': true};
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(RunaStore.channel, (_) async {
+      throw PlatformException(code: 'STORAGE');
+    });
+    expect(await store.save('entered', false), false);
+    expect(store.state['entered'], true);
+    expect(store.error, isNotNull);
+    store.dispose();
+  });
+}

@@ -1,0 +1,336 @@
+{
+  "version": 2,
+  "marca": {
+    "bienvenida": "Bienvenidos a Runa Fire",
+    "lema": "Organizadores de eventos e-sport",
+    "origen": "Nacido orgullosamente en la Amazonía",
+    "region": "Napo · Amazonía ecuatoriana",
+    "horario_soporte": "Lunes a domingo · 08:00 a 22:00",
+    "comunidad": []
+  },
+  "introduccion": "Torneos, duelos y comunidad gamer desde el corazón de la Amazonía. Inscribe a tu escuadra, sigue cada partida y vive los resultados en tiempo real.",
+  "proyecto": "Runa Fire organiza competencias de e-sport en Napo: clasificatorias por cantón, duelos 1v1 y una gran final presencial. Esta app te acompaña desde la inscripción hasta la premiación.",
+  "eventos": [
+    {
+      "nombre": "Copa Runa Fire · Clasificatoria Napo",
+      "fecha": "2026-12-06",
+      "hora": "14:00",
+      "lugar": "Coliseo Municipal de Tena, Napo",
+      "juego": "Free Fire",
+      "modalidad": "Escuadra 4v4",
+      "portada": "assaets/runa/rf-welcome.jpeg",
+      "inscripciones": "abiertas",
+      "cierre_inscripcion": "2026-12-02",
+      "cupos": 48,
+      "inscritos": 37,
+      "premio": "USD 1.500 en premios + diamantes",
+      "costo": "Inscripción gratuita",
+      "descripcion": "La clasificatoria oficial de la temporada. Las 12 mejores escuadras de Napo avanzan a la Gran Final presencial en Tena.",
+      "reglas": [
+        "Escuadras de 4 jugadores + 1 suplente opcional.",
+        "Todos los integrantes deben registrar su UID de Free Fire.",
+        "Check-in obligatorio 30 minutos antes de la primera partida.",
+        "Puntuación: posición + 1 punto por baja."
+      ],
+      "programa": [
+        { "hora": "13:30", "actividad": "Check-in de capitanes" },
+        { "hora": "14:00", "actividad": "Partida 1 · Bermuda" },
+        { "hora": "14:45", "actividad": "Partida 2 · Purgatorio" },
+        { "hora": "15:30", "actividad": "Partida 3 · Kalahari" },
+        { "hora": "16:30", "actividad": "Publicación de clasificados" }
+      ]
+    },
+    {
+      "nombre": "Duelos de la Selva 1v1",
+      "fecha": "2026-12-20",
+      "hora": "16:00",
+      "lugar": "En línea · Salas personalizadas",
+      "juego": "Free Fire",
+      "modalidad": "Duelo 1v1",
+      "portada": "assaets/runa/amazonia.jpg",
+      "inscripciones": "abiertas",
+      "cierre_inscripcion": "2026-12-17",
+      "cupos": 64,
+      "inscritos": 22,
+      "premio": "5.000 diamantes para el campeón",
+      "costo": "Inscripción gratuita",
+      "descripcion": "Llaves de eliminación directa al mejor de 3. Cada jugador recibe su propio cronograma y la clave de su sala antes de cada ronda.",
+      "reglas": [
+        "Inscripción individual con UID verificado.",
+        "Al mejor de 3 rondas por llave.",
+        "10 minutos de tolerancia; luego se declara W.O."
+      ],
+      "programa": [
+        { "hora": "16:00", "actividad": "Ronda de 64" },
+        { "hora": "17:30", "actividad": "Octavos y cuartos" },
+        { "hora": "19:00", "actividad": "Semifinal y final" }
+      ]
+    },
+    {
+      "nombre": "Gran Final Runa Fire 2027",
+      "fecha": "2027-01-24",
+      "hora": "15:00",
+      "lugar": "Malecón de Tena, Napo",
+      "juego": "Free Fire",
+      "modalidad": "Escuadra 4v4 · Presencial",
+      "portada": "assaets/runa/arena.jpg",
+      "inscripciones": "proximamente",
+      "cupos": 12,
+      "inscritos": 0,
+      "premio": "USD 4.000 en premios",
+      "descripcion": "Las 12 escuadras clasificadas se enfrentan en escenario, con transmisión en vivo y público. Solo por clasificación.",
+      "programa": [
+        { "hora": "15:00", "actividad": "Presentación de escuadras" },
+        { "hora": "16:00", "actividad": "Seis partidas de la final" },
+        { "hora": "19:30", "actividad": "Premiación y foto oficial" }
+      ]
+    },
+    {
+      "nombre": "Copa Free Fire Napo 2026 · Gran Final",
+      "fecha": "2026-11-08",
+      "hora": "14:00",
+      "lugar": "Coliseo Municipal de Tena, Napo",
+      "juego": "Free Fire",
+      "modalidad": "Escuadra 4v4",
+      "portada": "assaets/runa/rf-welcome.jpeg",
+      "inscripciones": "cerradas",
+      "cupos": 12,
+      "inscritos": 12,
+      "premio": "USD 4.000 en premios",
+      "descripcion": "La final de la temporada 2026 con las mejores escuadras de los cinco cantones de Napo."
+    },
+    {
+      "nombre": "Liga Amazónica · Fecha 3",
+      "fecha": "2026-10-18",
+      "hora": "15:00",
+      "lugar": "En línea",
+      "juego": "Free Fire",
+      "modalidad": "Escuadra 4v4",
+      "portada": "assaets/runa/web/tena-blur-1000.jpg",
+      "inscripciones": "cerradas",
+      "cupos": 24,
+      "inscritos": 24,
+      "descripcion": "Tercera fecha de la liga en línea, con salas abiertas para todos los cantones."
+    }
+  ],
+  "resultados": [
+    {
+      "evento": "Copa Free Fire Napo 2026 · Gran Final",
+      "fecha": "2026-11-08",
+      "portada": "assaets/runa/rf-welcome.jpeg",
+      "partidas": 6,
+      "mvp": "Kaiser·RF (Jaguares de Napo) · 23 bajas",
+      "resumen": "Jaguares de Napo se coronó campeón con una remontada en la sexta partida.",
+      "tabla": [
+        { "pos": 1, "escuadra": "Jaguares de Napo", "canton": "Tena", "kills": 41, "puntos": 112 },
+        { "pos": 2, "escuadra": "Anacondas FF", "canton": "Archidona", "kills": 38, "puntos": 104 },
+        { "pos": 3, "escuadra": "Guerreros Kichwa", "canton": "Carlos Julio Arosemena Tola", "kills": 33, "puntos": 97 },
+        { "pos": 4, "escuadra": "Cóndor Squad", "canton": "Quijos", "kills": 30, "puntos": 88 },
+        { "pos": 5, "escuadra": "Río Misahuallí", "canton": "Tena", "kills": 27, "puntos": 79 },
+        { "pos": 6, "escuadra": "Volcán Reventador", "canton": "El Chaco", "kills": 22, "puntos": 70 },
+        { "pos": 7, "escuadra": "Selva Élite", "canton": "Archidona", "kills": 19, "puntos": 61 },
+        { "pos": 8, "escuadra": "Puma Negro", "canton": "Quijos", "kills": 15, "puntos": 52 }
+      ]
+    },
+    {
+      "evento": "Liga Amazónica · Fecha 3",
+      "fecha": "2026-10-18",
+      "portada": "assaets/runa/web/tena-blur-1000.jpg",
+      "partidas": 4,
+      "mvp": "Yaku (Anacondas FF) · 14 bajas",
+      "resumen": "Anacondas FF lidera la liga tras ganar dos de las cuatro partidas.",
+      "tabla": [
+        { "pos": 1, "escuadra": "Anacondas FF", "canton": "Archidona", "kills": 26, "puntos": 71 },
+        { "pos": 2, "escuadra": "Jaguares de Napo", "canton": "Tena", "kills": 24, "puntos": 66 },
+        { "pos": 3, "escuadra": "Cóndor Squad", "canton": "Quijos", "kills": 18, "puntos": 55 },
+        { "pos": 4, "escuadra": "Guerreros Kichwa", "canton": "Carlos Julio Arosemena Tola", "kills": 16, "puntos": 49 },
+        { "pos": 5, "escuadra": "Volcán Reventador", "canton": "El Chaco", "kills": 12, "puntos": 40 }
+      ]
+    }
+  ],
+  "noticias": [
+    {
+      "titulo": "Abren las inscripciones de la Clasificatoria Napo",
+      "fecha": "2026-11-20",
+      "etiqueta": "Inscripciones",
+      "imagen": "assaets/runa/rf-welcome.jpeg",
+      "resumen": "48 cupos para escuadras de los cinco cantones. Cierre el 2 de diciembre.",
+      "cuerpo": "Ya puedes inscribir a tu escuadra en la Clasificatoria Napo de la Copa Runa Fire. Hay 48 cupos disponibles y las 12 mejores escuadras avanzan a la Gran Final presencial en el Malecón de Tena.\n\nRecuerda registrar el UID de cada integrante: el equipo organizador valida los datos antes de aceptar la inscripción. Cuando tu escuadra sea aceptada recibirás aquí el ID y la clave de cada sala."
+    },
+    {
+      "titulo": "Premios de la temporada: USD 4.000 para la Gran Final",
+      "fecha": "2026-11-15",
+      "etiqueta": "Premios",
+      "imagen": "assaets/runa/web/premios-4000-640.webp",
+      "resumen": "Dinero, diamantes y órdenes de consumo para el podio.",
+      "cuerpo": "La Gran Final Runa Fire 2027 repartirá USD 4.000 en premios entre las escuadras del podio, además de diamantes para el MVP y órdenes de consumo de nuestros aliados locales."
+    },
+    {
+      "titulo": "Jaguares de Napo, campeones de la Copa 2026",
+      "fecha": "2026-11-09",
+      "etiqueta": "Resultados",
+      "imagen": "assaets/runa/rf-welcome.jpeg",
+      "resumen": "Una remontada histórica en la sexta partida definió el título.",
+      "cuerpo": "Jaguares de Napo se quedó con la Copa Free Fire Napo 2026 tras sumar 112 puntos y 41 bajas. Kaiser·RF fue elegido MVP con 23 bajas. Gracias a todas las escuadras y al público que llenó el coliseo."
+    },
+    {
+      "titulo": "Runa Fire, e-sport nacido en la Amazonía",
+      "fecha": "2026-10-01",
+      "etiqueta": "Comunidad",
+      "imagen": "assaets/runa/amazonia.jpg",
+      "resumen": "Conoce la historia del proyecto que reúne a los gamers de Napo.",
+      "cuerpo": "Runa Fire nació en Tena con una idea sencilla: que los jugadores de la Amazonía tengan torneos bien organizados, con reglas claras y premios reales. Hoy reunimos a escuadras de los cinco cantones de Napo."
+    }
+  ],
+  "notificaciones": [
+    {
+      "id": "aviso-sala-p1",
+      "tipo": "credenciales",
+      "titulo": "Sala publicada · Partida 1",
+      "mensaje": "Ya tienes el ID y la clave de la Partida 1 en Mi inscripción.",
+      "fecha": "2026-11-24",
+      "hora": "10:15",
+      "destacado": true
+    },
+    {
+      "id": "aviso-aceptada",
+      "tipo": "validacion",
+      "titulo": "¡Inscripción aceptada!",
+      "mensaje": "Jaguares de Napo tiene cupo confirmado en la Clasificatoria Napo.",
+      "fecha": "2026-11-22",
+      "hora": "18:40"
+    },
+    {
+      "id": "aviso-cronograma",
+      "tipo": "cronograma",
+      "titulo": "Cronograma confirmado",
+      "mensaje": "El check-in de capitanes será a las 13:30 en el Coliseo de Tena.",
+      "fecha": "2026-11-21",
+      "hora": "12:00"
+    },
+    {
+      "id": "aviso-inscripciones",
+      "tipo": "noticia",
+      "titulo": "Inscripciones abiertas",
+      "mensaje": "Quedan pocos cupos para la Clasificatoria Napo.",
+      "fecha": "2026-11-20",
+      "hora": "09:00"
+    },
+    {
+      "id": "aviso-resultados-final",
+      "tipo": "resultado",
+      "titulo": "Resultados de la Gran Final",
+      "mensaje": "Consulta la tabla completa y el MVP de la Copa 2026.",
+      "fecha": "2026-11-08",
+      "hora": "20:30"
+    }
+  ],
+  "inscripcion_demo": {
+    "codigo": "RF-2026-0142",
+    "escuadra": "Jaguares de Napo",
+    "evento": "Copa Runa Fire · Clasificatoria Napo",
+    "canton": "Tena",
+    "estado": "credenciales",
+    "historial": [
+      { "estado": "enviada", "fecha": "20 nov · 21:05", "nota": "Formulario recibido." },
+      { "estado": "validacion", "fecha": "21 nov · 10:30", "nota": "UID de 5 integrantes en revisión." },
+      { "estado": "aceptada", "fecha": "22 nov · 18:40", "nota": "Cupo 38 de 48 confirmado." },
+      { "estado": "credenciales", "fecha": "24 nov · 10:15", "nota": "Sala de la Partida 1 publicada." }
+    ],
+    "integrantes": [
+      {
+        "nombre": "Kaiser·RF",
+        "uid": "512 884 103",
+        "rol": "Capitán",
+        "verificado": true,
+        "cronograma": [
+          { "fecha": "2026-12-06", "hora": "13:30", "actividad": "Check-in de capitanes", "sala": "Mesa de control" },
+          { "fecha": "2026-12-06", "hora": "16:30", "actividad": "Firma de resultados" }
+        ]
+      },
+      {
+        "nombre": "Yuyu",
+        "uid": "498 120 776",
+        "rol": "Rusher",
+        "verificado": true,
+        "cronograma": [
+          { "fecha": "2026-12-06", "hora": "13:45", "actividad": "Llegada y prueba de dispositivo" }
+        ]
+      },
+      {
+        "nombre": "Sacha Sniper",
+        "uid": "530 447 912",
+        "rol": "Francotirador",
+        "verificado": true,
+        "cronograma": [
+          { "fecha": "2026-12-06", "hora": "13:45", "actividad": "Llegada y prueba de dispositivo" }
+        ]
+      },
+      {
+        "nombre": "Amaru",
+        "uid": "507 391 058",
+        "rol": "Soporte",
+        "verificado": true,
+        "cronograma": [
+          { "fecha": "2026-12-06", "hora": "13:45", "actividad": "Llegada y prueba de dispositivo" }
+        ]
+      },
+      {
+        "nombre": "Wayra",
+        "uid": "",
+        "rol": "Suplente",
+        "verificado": false,
+        "cronograma": [
+          { "fecha": "2026-12-02", "hora": "23:59", "actividad": "Registrar UID antes del cierre" }
+        ]
+      }
+    ],
+    "observacion": "Falta el UID del suplente. Regístralo antes del 2 de diciembre.",
+    "credenciales": [
+      { "partida": "Partida 1", "mapa": "Bermuda", "hora": "14:00", "sala": "4518293", "clave": "runa42", "publicada": true },
+      { "partida": "Partida 2", "mapa": "Purgatorio", "hora": "14:45", "publicada": false },
+      { "partida": "Partida 3", "mapa": "Kalahari", "hora": "15:30", "publicada": false }
+    ],
+    "cronograma": [
+      { "fecha": "2026-12-06", "hora": "13:30", "actividad": "Check-in de la escuadra", "sala": "Coliseo de Tena" },
+      { "fecha": "2026-12-06", "hora": "14:00", "actividad": "Partida 1", "mapa": "Bermuda" },
+      { "fecha": "2026-12-06", "hora": "14:45", "actividad": "Partida 2", "mapa": "Purgatorio" },
+      { "fecha": "2026-12-06", "hora": "15:30", "actividad": "Partida 3", "mapa": "Kalahari" },
+      { "fecha": "2026-12-06", "hora": "16:30", "actividad": "Publicación de clasificados" }
+    ]
+  },
+  "soporte": {
+    "faq": [
+      { "pregunta": "¿Cuándo recibo la clave de la sala?", "respuesta": "El organizador publica el ID y la clave de cada sala 15 minutos antes de la partida. Te llegará una notificación y la verás en Mi inscripción." },
+      { "pregunta": "¿Cómo corrijo un UID?", "respuesta": "Escríbenos por este chat con el código de inscripción y el UID correcto. Lo actualizamos antes del cierre de inscripciones." },
+      { "pregunta": "¿Puedo cambiar a un integrante?", "respuesta": "Sí, hasta el cierre de inscripciones. Después solo puede entrar el suplente registrado." },
+      { "pregunta": "¿Cómo se calculan los puntos?", "respuesta": "Cada partida suma puntos por posición final más 1 punto por cada baja." }
+    ]
+  },
+  "albumes": [
+    {
+      "nombre": "Copa Free Fire Napo 2026",
+      "fotos": [
+        { "archivo": "assaets/runa/rf-welcome.jpeg", "descripcion": "Bienvenida oficial de Runa Fire." },
+        { "archivo": "assaets/runa/arena.jpg", "descripcion": "La arena lista para la Gran Final." },
+        { "archivo": "assaets/runa/rf-emblem-512.png", "descripcion": "El nuevo emblema de Runa Fire." },
+        { "archivo": "assaets/runa/web/premios-4000-640.webp", "descripcion": "Los premios de la final." }
+      ]
+    },
+    {
+      "nombre": "Liga Amazónica",
+      "fotos": [
+                { "archivo": "assaets/runa/web/tena-blur-1000.jpg", "descripcion": "Tena, sede de la liga." },
+        { "archivo": "assaets/runa/arena.jpg", "descripcion": "Vista aérea de Tena." }
+      ]
+    },
+    {
+      "nombre": "Nuestra Amazonía",
+      "fotos": [
+        { "archivo": "assaets/runa/amazonia.jpg", "descripcion": "Tena, donde nació Runa Fire." },
+        { "archivo": "assaets/runa/web/tena-blur-1000.jpg", "descripcion": "Atardecer sobre el río." },
+        { "archivo": "assaets/runa/seal.webp", "descripcion": "El sello oficial de Runa Fire." }
+      ]
+    }
+  ]
+}
