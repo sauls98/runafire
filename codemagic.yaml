@@ -13,6 +13,9 @@ workflows:
       flutter: 3.22.3
       xcode: latest
       cocoapods: default
+      vars:
+        # Apple ID numérico de la app en App Store Connect (Información de la app).
+        APP_STORE_APPLE_ID: 6840049776
       ios_signing:
         distribution_type: app_store
         bundle_identifier: com.runafire.app
