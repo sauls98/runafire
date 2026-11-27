@@ -14,6 +14,7 @@ import 'login_page.dart';
 import 'player_photo.dart';
 import 'premium.dart';
 import 'gamer_profile.dart';
+import 'social_profile_page.dart';
 import 'squads_page.dart';
 import 'widgets.dart';
 
@@ -39,9 +40,8 @@ class ProfilePage extends StatelessWidget {
           backgroundColor: RunaColors.paper,
           body: MyGamerProfile(
             onSettings: () => pushPage(context, const AccountSettingsPage()),
-            banner: linked
-                ? null
-                : InkWell(
+            banner: Column(crossAxisAlignment: CrossAxisAlignment.stretch, mainAxisSize: MainAxisSize.min, children: [
+              if (!linked) InkWell(
                     key: const ValueKey('link-ff-banner'),
                     borderRadius: BorderRadius.circular(16),
                     onTap: () => showGameProfileSheet(context),
@@ -56,6 +56,9 @@ class ProfilePage extends StatelessWidget {
                       ]),
                     ),
                   ),
+              if (!linked) const SizedBox(height: 12),
+              const VerificationCard(),
+            ]),
           ),
         ),
       );
@@ -1638,6 +1641,107 @@ class AccountSettingsPage extends StatelessWidget {
       appBar: AppBar(title: const Text('AJUSTES')),
       body: ListView(padding: EdgeInsets.fromLTRB(0, 8, 0, MediaQuery.paddingOf(context).bottom + 32), children: [
         PageBody(child: session == null ? const _SignedOutProfile() : _SignedInProfile(session: session)),
+      ]),
+    );
+  }
+}
+
+/// Verificación de la cuenta: checklist (ID de Free Fire, foto, datos y una red social vinculada).
+/// Con todo completo, la organización revisa la cuenta y da la insignia dorada de verificada.
+class VerificationCard extends StatefulWidget {
+  const VerificationCard({super.key});
+
+  @override
+  State<VerificationCard> createState() => _VerificationCardState();
+}
+
+class _VerificationCardState extends State<VerificationCard> {
+  String _tiktok = '';
+  String _instagram = '';
+  bool _verified = false;
+  bool _loaded = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_loaded) {
+      _loaded = true;
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    final state = RunaScope.of(context);
+    final token = state.account.session?.apiToken ?? '';
+    if (token.isEmpty) return;
+    try {
+      final mine = await state.api.mySocialProfile(token);
+      if (!mounted) return;
+      setState(() {
+        _tiktok = mine.profile.tiktok ?? '';
+        _instagram = mine.profile.instagram ?? '';
+        _verified = mine.profile.accountVerified;
+      });
+    } catch (_) {}
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = RunaScope.of(context);
+    final linkedGame = (state.account.profile?.gameId ?? '').isNotEmpty;
+    final photo = state.hasPlayerPhoto;
+    final data = state.missingRegistrationData.where((m) => m != 'foto').isEmpty;
+    final social = _tiktok.isNotEmpty || _instagram.isNotEmpty;
+    final steps = [
+      (linkedGame, 'ID de Free Fire', () => showGameProfileSheet(context)),
+      (photo, 'Foto de jugador', () => pickAndUploadPlayerPhoto(context)),
+      (data, 'Datos personales', () => showPersonalDataSheet(context)),
+      (social, social ? 'Red social: ${_instagram.isNotEmpty ? '@$_instagram' : '@$_tiktok'}' : 'Instagram o TikTok', () async {
+        await pushPage(context, const MySocialProfilePage());
+        if (mounted) _load();
+      }),
+    ];
+    final done = steps.where((s) => s.$1).length;
+    final complete = done == steps.length;
+    final (title, subtitle, color) = _verified
+        ? ('Cuenta verificada', 'Tienes la insignia dorada: la organización confirmó tus datos y tus redes.', RunaColors.ok)
+        : complete
+            ? ('Verificación en revisión', 'Todo listo: la organización revisa tus datos y tus redes para darte la insignia dorada.', RunaColors.gold)
+            : ('Verifica tu cuenta  $done/${steps.length}', 'Completa estos pasos y vincula tu Instagram o TikTok para obtener la insignia dorada.', RunaColors.gold);
+    return Container(
+      key: const ValueKey('verification-card'),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(color: RunaColors.card, borderRadius: BorderRadius.circular(16), border: Border.all(color: color.withOpacity(0.5))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(_verified ? CupertinoIcons.checkmark_seal_fill : CupertinoIcons.checkmark_shield_fill, color: color),
+          const SizedBox(width: 10),
+          Expanded(child: Text(title, style: const TextStyle(color: RunaColors.text, fontWeight: FontWeight.w700, fontSize: 15.5))),
+        ]),
+        const SizedBox(height: 6),
+        Text(subtitle, style: const TextStyle(color: RunaColors.muted, fontSize: 13, height: 1.35)),
+        if (!_verified) ...[
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(value: done / steps.length, minHeight: 6, color: color, backgroundColor: RunaColors.gold.withOpacity(0.15)),
+          ),
+          const SizedBox(height: 6),
+          for (final (ok, label, action) in steps)
+            InkWell(
+              onTap: action,
+              borderRadius: BorderRadius.circular(10),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 7),
+                child: Row(children: [
+                  Icon(ok ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle, size: 20, color: ok ? RunaColors.ok : RunaColors.muted),
+                  const SizedBox(width: 10),
+                  Expanded(child: Text(label, style: TextStyle(color: RunaColors.text, fontSize: 14, decoration: ok ? TextDecoration.none : null))),
+                  if (!ok) const Icon(CupertinoIcons.chevron_right, size: 16, color: RunaColors.gold),
+                ]),
+              ),
+            ),
+        ],
       ]),
     );
   }
