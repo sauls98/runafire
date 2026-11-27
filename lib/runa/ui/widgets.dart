@@ -164,27 +164,46 @@ class GlassIconButton extends StatelessWidget {
             HapticFeedback.selectionClick();
             onPressed();
           },
-          child: Container(
+          // El círculo queda fijo y la insignia flota en su esquina superior derecha (no deforma ni corre el ícono).
+          child: SizedBox(
             width: 40,
             height: 40,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: RunaColors.card.withOpacity(0.9),
-              border:
-                  Border.all(color: RunaColors.gold.withOpacity(0.25), width: 0.8),
-              boxShadow: const [
-                BoxShadow(
-                    color: Color(0x140d0900),
-                    blurRadius: 12,
-                    offset: Offset(0, 4))
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Container(
+                  width: 40,
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: RunaColors.card.withOpacity(0.9),
+                    border: Border.all(color: RunaColors.gold.withOpacity(0.25), width: 0.8),
+                    boxShadow: const [BoxShadow(color: Color(0x140d0900), blurRadius: 12, offset: Offset(0, 4))],
+                  ),
+                  child: Icon(icon, size: 21, color: RunaColors.text),
+                ),
+                if (badge > 0)
+                  Positioned(
+                    top: -3,
+                    right: -3,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 18),
+                      height: 18,
+                      padding: const EdgeInsets.symmetric(horizontal: 5),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: RunaColors.danger,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: RunaColors.paper, width: 1.5),
+                      ),
+                      child: Text(
+                        badge > 99 ? '99+' : '$badge',
+                        style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w700, height: 1),
+                      ),
+                    ),
+                  ),
               ],
-            ),
-            child: Badge(
-              isLabelVisible: badge > 0,
-              backgroundColor: RunaColors.danger,
-              label: Text('$badge'),
-              offset: const Offset(4, -4),
-              child: Icon(icon, size: 21, color: RunaColors.text),
             ),
           ),
         ),

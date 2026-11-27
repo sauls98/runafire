@@ -9,6 +9,8 @@ import 'package:geolocator/geolocator.dart';
 import '../app_state.dart';
 import '../runa_api.dart';
 import '../theme.dart';
+import 'feed_pages.dart';
+import 'links.dart';
 import 'login_page.dart';
 import 'platform_pages.dart';
 import 'player_photo.dart';
@@ -663,17 +665,89 @@ class _RegisteredCard extends StatelessWidget {
         margin: const EdgeInsets.only(bottom: 12),
         padding: const EdgeInsets.all(16),
         decoration: _gamerCard(),
-        child: Row(children: [
-          const _HudIcon(CupertinoIcons.checkmark_seal_fill),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(squad.name, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
-              Text('Inscrita · código ${squad.trackingCode ?? '—'}', style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 13)),
-            ]),
-          ),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            const _HudIcon(CupertinoIcons.checkmark_seal_fill),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(squad.name, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+                Text('Inscrita · código ${squad.trackingCode ?? '—'}', style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 13)),
+              ]),
+            ),
+          ]),
+          if (squad.banner != null) ...[
+            const SizedBox(height: 14),
+            _BannerSection(banner: squad.banner!),
+          ],
         ]),
       );
+}
+
+/// Banner oficial de la escuadra: la imagen publicada (toca para verla completa) o en qué paso va.
+class _BannerSection extends StatelessWidget {
+  const _BannerSection({required this.banner});
+
+  final SquadBanner banner;
+
+  @override
+  Widget build(BuildContext context) {
+    if (banner.published) {
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text('BANNER OFICIAL', style: TextStyle(color: RunaColors.gold.withOpacity(0.9), fontSize: 12, fontWeight: FontWeight.w800, letterSpacing: 0.8)),
+        const SizedBox(height: 8),
+        GestureDetector(
+          onTap: () => pushPage(context, ZoomImagePage(url: banner.fullImage ?? banner.image!)),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: AspectRatio(
+              aspectRatio: 16 / 9,
+              child: Image(
+                image: CachedNetworkImageProvider(banner.image!),
+                fit: BoxFit.cover,
+                errorBuilder: (_, __, ___) => Container(color: Colors.white10, alignment: Alignment.center, child: const Icon(CupertinoIcons.photo, color: Colors.white38)),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text('Toca para verlo completo.', style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 12)),
+      ]);
+    }
+    final (icon, text) = switch (banner.state) {
+      'esperando_fotos' => (
+          CupertinoIcons.camera_fill,
+          banner.uploadLink != null
+              ? 'Envía las fotos de tu escuadra para que hagamos su banner oficial.'
+              : 'Tu capitán debe enviar las fotos de la escuadra para el banner oficial.'
+        ),
+      'en_proceso' => (CupertinoIcons.paintbrush_fill, 'Recibimos las fotos: estamos preparando el banner oficial. Aquí aparecerá cuando lo publiquemos.'),
+      _ => (CupertinoIcons.photo_on_rectangle, 'Cuando la escuadra sea aprobada, te pediremos las fotos para su banner oficial.'),
+    };
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: RunaColors.gold.withOpacity(0.10), borderRadius: BorderRadius.circular(14), border: Border.all(color: RunaColors.gold.withOpacity(0.35))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Icon(icon, color: RunaColors.gold, size: 20),
+          const SizedBox(width: 10),
+          Expanded(child: Text(text, style: const TextStyle(color: Colors.white, fontSize: 13.5, height: 1.35))),
+        ]),
+        if (banner.uploadLink != null) ...[
+          const SizedBox(height: 10),
+          GradientButton(
+            label: 'Enviar fotos para el banner',
+            leading: const Icon(CupertinoIcons.camera_fill, color: Colors.white),
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              final ok = await openExternalLink(banner.uploadLink!);
+              if (!ok) messenger.showSnackBar(const SnackBar(content: Text('No se pudo abrir el enlace.')));
+            },
+          ),
+        ],
+      ]),
+    );
+  }
 }
 
 class _NameDialog extends StatefulWidget {

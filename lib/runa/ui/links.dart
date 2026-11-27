@@ -16,6 +16,17 @@ Future<bool> _open(Uri uri) async {
   return false;
 }
 
+/// Abre un enlace (https) en el navegador del teléfono.
+Future<bool> openExternalLink(String url) async {
+  final uri = Uri.tryParse(url);
+  if (uri == null || !uri.hasScheme) return false;
+  try {
+    return await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    return false;
+  }
+}
+
 /// Abre la descarga de una foto de la galería en el navegador / gestor de descargas del teléfono.
 Future<bool> openPhotoDownload(String url) async {
   final uri = Uri.tryParse(url);

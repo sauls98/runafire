@@ -82,7 +82,11 @@ class SquadInfo {
     required this.members,
     this.captainName = '',
     this.trackingCode,
+    this.banner,
   });
+
+  /// Banner oficial de la escuadra (null hasta que la inscripción tiene equipo).
+  final SquadBanner? banner;
 
   final int id;
   final String name;
@@ -116,6 +120,7 @@ class SquadInfo {
       canInvite: raw['puede_invitar'] == true,
       captainName: _s(raw['capitan']),
       trackingCode: registration is Map ? _s(registration['codigo']) : null,
+      banner: raw['banner'] is Map ? SquadBanner.fromJson((raw['banner'] as Map).cast<String, Object?>()) : null,
       members: [
         for (final m in (raw['integrantes'] is List ? raw['integrantes'] as List : const []).whereType<Map>())
           SquadMemberInfo.fromJson(m.cast<String, Object?>()),
@@ -131,6 +136,23 @@ class SquadInfo {
   int get freeSlots {
     final taken = members.where((m) => m.accepted || m.invited).length + pending.length;
     return (slots - taken).clamp(0, slots);
+  }
+}
+
+/// Banner oficial: pendiente → esperando_fotos (el capitán envía fotos) → en_proceso → publicado.
+class SquadBanner {
+  const SquadBanner({required this.state, this.image, this.fullImage, this.uploadLink});
+
+  final String state;
+  final String? image;
+  final String? fullImage;
+  final String? uploadLink;
+
+  bool get published => state == 'publicado' && (image ?? '').isNotEmpty;
+
+  factory SquadBanner.fromJson(Map<String, Object?> raw) {
+    String? opt(Object? v) => v is String && v.isNotEmpty ? v : null;
+    return SquadBanner(state: _s(raw['estado']), image: opt(raw['imagen']), fullImage: opt(raw['imagen_completa']), uploadLink: opt(raw['enlace_fotos']));
   }
 }
 
