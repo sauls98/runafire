@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -123,6 +124,8 @@ class _AppShellState extends State<AppShell> {
   ValueNotifier<RunaTab>? _controller;
   RunaTab _lastCompete = RunaTab.events;
   RunaTab _lastCommunity = RunaTab.feed;
+  /// Un controlador por módulo: tocar otra vez la pestaña activa sube la lista al inicio (gesto de iOS).
+  final Map<RunaModule, ScrollController> _scrolls = {for (final m in RunaModule.values) m: ScrollController()};
 
   RunaTab get _tab => _controller?.value ?? RunaTab.home;
 
@@ -140,6 +143,9 @@ class _AppShellState extends State<AppShell> {
   @override
   void dispose() {
     _controller?.removeListener(_onTab);
+    for (final c in _scrolls.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -162,9 +168,23 @@ class _AppShellState extends State<AppShell> {
       RunaModule.community => _lastCommunity,
       RunaModule.profile => RunaTab.profile,
     };
-    if (target == _tab) return;
+    if (target == _tab) {
+      _scrollToTop(module);
+      return;
+    }
     HapticFeedback.selectionClick();
     _controller?.value = target;
+  }
+
+  void _scrollToTop(RunaModule module) {
+    final controller = _scrolls[module];
+    if (controller == null || !controller.hasClients) return;
+    HapticFeedback.lightImpact();
+    for (final position in controller.positions.toList()) {
+      if (position.pixels > 0) {
+        unawaited(position.animateTo(0, duration: const Duration(milliseconds: 380), curve: Curves.easeOutCubic));
+      }
+    }
   }
 
   Widget _lazy(RunaTab tab, Widget Function() build) =>
@@ -226,7 +246,9 @@ class _AppShellState extends State<AppShell> {
               for (final module in RunaModule.values)
                 TickerMode(
                   enabled: module == current,
-                  child: _moduleVisited(module) ? _module(module) : const SizedBox.shrink(),
+                  child: _moduleVisited(module)
+                      ? PrimaryScrollController(controller: _scrolls[module]!, child: _module(module))
+                      : const SizedBox.shrink(),
                 ),
             ],
           ),
