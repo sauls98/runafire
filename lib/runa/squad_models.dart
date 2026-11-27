@@ -286,9 +286,13 @@ class RegistrationWindowInfo {
     this.paymentRequired = false,
     this.fee = '',
     this.paymentInstructions = '',
+    this.locationRequired = true,
   });
 
   final bool open;
+
+  /// La edición exige GPS dentro de la provincia. false: basta elegir el cantón que se representa.
+  final bool locationRequired;
   final String state;
   final String tournament;
   final List<CantonOption> cantons;
@@ -306,6 +310,7 @@ class RegistrationWindowInfo {
         fee: _s(payment['monto']),
         paymentInstructions: _s(payment['instrucciones']),
         open: raw['abiertas'] == true,
+        locationRequired: raw['ubicacion_requerida'] != false,
         state: _s(raw['estado']),
         tournament: _s(raw['torneo']),
         until: DateTime.tryParse(_s(raw['hasta']))?.toLocal(),

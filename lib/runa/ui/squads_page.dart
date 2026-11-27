@@ -198,7 +198,7 @@ class SquadsBanner extends StatelessWidget {
               const Text('ESCUADRAS 4V4', style: TextStyle(color: Color(0xffffd56a), fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.3)),
               const SizedBox(height: 3),
               const Text('Arma tu escuadra', style: TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
-              Text('Invita, acepta invitaciones e inscríbete con GPS.', style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 13)),
+              Text('Invita, acepta invitaciones e inscribe a tu escuadra.', style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 13)),
             ]),
           ),
           const Icon(CupertinoIcons.chevron_right, color: RunaColors.gold),
@@ -1269,7 +1269,6 @@ class _RegisterSheetState extends State<_RegisterSheet> {
   CantonOption? _canton;
   final _phone = TextEditingController();
   bool _terms = false;
-  bool _telegram = false;
   bool _busy = false;
   String? _status;
   String? _error;
@@ -1309,7 +1308,8 @@ class _RegisterSheetState extends State<_RegisterSheet> {
 
   Future<void> _submit() async {
     final canton = _canton;
-    if (canton == null || !_terms || !_telegram || !RegExp(r'^09\d{8}$').hasMatch(_phone.text.trim())) {
+    final gps = _window?.locationRequired ?? true;
+    if (canton == null || !_terms || !RegExp(r'^09\d{8}$').hasMatch(_phone.text.trim())) {
       setState(() => _error = 'Elige tu cantón, escribe un celular 09XXXXXXXX y acepta las condiciones.');
       return;
     }
@@ -1320,14 +1320,17 @@ class _RegisterSheetState extends State<_RegisterSheet> {
     setState(() {
       _busy = true;
       _error = null;
-      _status = 'Leyendo tu GPS…';
+      _status = gps ? 'Leyendo tu GPS…' : 'Inscribiendo la escuadra…';
     });
     try {
-      final position = await _position();
-      if (!mounted) return;
-      setState(() => _status = 'Verificando tu cantón…');
-      final locationToken = await state.api.verifyLocation(token, cantonId: canton.id, latitude: position.latitude, longitude: position.longitude, accuracy: position.accuracy, altitude: position.altitude, speed: position.speed);
-      if (!mounted) return;
+      String? locationToken;
+      if (gps) {
+        final position = await _position();
+        if (!mounted) return;
+        setState(() => _status = 'Verificando tu cantón…');
+        locationToken = await state.api.verifyLocation(token, cantonId: canton.id, latitude: position.latitude, longitude: position.longitude, accuracy: position.accuracy, altitude: position.altitude, speed: position.speed);
+        if (!mounted) return;
+      }
       setState(() => _status = 'Inscribiendo la escuadra…');
       final squad = await state.api.registerSquad(token, widget.squad.id, cantonId: canton.id, locationToken: locationToken, phone: _phone.text.trim());
       HapticFeedback.heavyImpact();
@@ -1359,7 +1362,9 @@ class _RegisterSheetState extends State<_RegisterSheet> {
     return _sheetFrame(
       context,
       title: 'Inscribir ${widget.squad.name}',
-      subtitle: 'Mismas reglas del portal: el GPS confirma tu cantón y se usan los datos guardados de cada jugador.',
+      subtitle: (window?.locationRequired ?? true)
+          ? 'El GPS confirma tu cantón y se usan los datos guardados de cada jugador.'
+          : 'Elige el cantón que representa tu escuadra; se usan los datos guardados de cada jugador.',
       child: SingleChildScrollView(
         child: window == null
             ? Padding(
@@ -1399,14 +1404,6 @@ class _RegisterSheetState extends State<_RegisterSheet> {
                         contentPadding: EdgeInsets.zero,
                         title: Text('Acepto el reglamento y el tratamiento de datos de la escuadra.', style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 14)),
                       ),
-                      CheckboxListTile(
-                        value: _telegram,
-                        onChanged: (v) => setState(() => _telegram = v ?? false),
-                        activeColor: RunaColors.gold,
-                        checkColor: RunaColors.ink,
-                        contentPadding: EdgeInsets.zero,
-                        title: Text('Recibiremos las claves de sala por el bot de Telegram.', style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 14)),
-                      ),
                       if (window.paymentRequired)
                         Container(
                           margin: const EdgeInsets.only(top: 6, bottom: 4),
@@ -1420,7 +1417,12 @@ class _RegisterSheetState extends State<_RegisterSheet> {
                       if (_status != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_status!, style: const TextStyle(color: Color(0xffffd56a)))),
                       if (_error != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text(_error!, style: const TextStyle(color: Color(0xffff8a80)))),
                       const SizedBox(height: 14),
-                      GradientButton(label: 'Verificar GPS e inscribir', leading: const Icon(CupertinoIcons.location_fill, color: Colors.white), busy: _busy, onPressed: _submit),
+                      GradientButton(
+                        label: window.locationRequired ? 'Verificar GPS e inscribir' : 'Inscribir escuadra',
+                        leading: Icon(window.locationRequired ? CupertinoIcons.location_fill : CupertinoIcons.checkmark_seal_fill, color: Colors.white),
+                        busy: _busy,
+                        onPressed: _submit,
+                      ),
                     ],
                   ),
       ),

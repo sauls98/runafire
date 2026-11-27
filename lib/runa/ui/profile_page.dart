@@ -1477,7 +1477,7 @@ class _LinkCaptainSheetState extends State<_LinkCaptainSheet> {
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'Como en el bot de Telegram: tu ID de Free Fire de capitán y tu cédula como contraseña. La cédula no se guarda en la app.',
+                    'Usa tu ID de Free Fire de capitán y tu cédula como contraseña. La cédula no se guarda en la app.',
                     style: TextStyle(
                         fontSize: 13.5, height: 1.4, color: RunaColors.muted),
                   ),

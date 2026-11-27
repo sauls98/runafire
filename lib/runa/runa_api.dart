@@ -611,15 +611,14 @@ class RunaApi {
     String token,
     int squadId, {
     required int cantonId,
-    required String locationToken,
+    String? locationToken,
     required String phone,
   }) async =>
       SquadInfo.fromJson(_map((await _json('POST', '/escuadras/$squadId/inscribir', token: token, body: {
         'location_id': cantonId,
-        'location_token': locationToken,
+        if (locationToken != null && locationToken.isNotEmpty) 'location_token': locationToken,
         'telefono': phone,
         'acepta_terminos': true,
-        'acepta_telegram': true,
       }))['escuadra']));
 
   // --- Fotos y comprobantes -----------------------------------------------------
