@@ -272,6 +272,11 @@ class UserAvatar extends StatelessWidget {
                   ),
                 ),
         );
+    // La foto de jugador (Ajustes → la de las inscripciones) manda sobre la de Google.
+    final own = current == null ? null : context.dependOnInheritedWidgetOfExactType<RunaScope>()?.notifier?.playerPhoto;
+    if (own != null) {
+      return ClipOval(child: Image.memory(own, width: size, height: size, fit: BoxFit.cover, gaplessPlayback: true));
+    }
     final url = current?.photoUrl;
     if (url == null || url.isEmpty) return fallback();
     return ClipOval(
