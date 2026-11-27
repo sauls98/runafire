@@ -59,6 +59,9 @@ dependencies:
 # record 5.1.2 trae record_linux 0.7.2, que no compila con record_platform_interface 1.3 (no se usa en el teléfono).
 dependency_overrides:
   record_linux: ^1.0.0
+  # google_sign_in_ios 5.8+ trae GoogleSignIn 8 (GoogleUtilities 8), que choca en CocoaPods con Firebase 10.29
+  # (GoogleUtilities 7). La 5.7.x usa GoogleSignIn 7.1, compatible.
+  google_sign_in_ios: 5.7.8
 
 dev_dependencies:
   flutter_test:
