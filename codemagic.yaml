@@ -1,13 +1,11 @@
 # Compila la app de iPhone en Codemagic (Mac en la nube) y la sube a TestFlight / App Store Connect.
-# Requisitos en Codemagic → Team settings → Integrations → «Developer Portal / App Store Connect»:
-#   una clave API llamada exactamente «runa-fire-app-store-connect» (Issuer ID + Key ID + archivo .p8).
+# Requisito en Codemagic → app runafire → Environment variables, grupo «runa_fire_firma» (secretos):
+#   CERTIFICATE_PRIVATE_KEY (llave RSA del certificado) y APP_STORE_CONNECT_PRIVATE_KEY (contenido del .p8).
 workflows:
   runa-fire-ios:
     name: Runa Fire iOS
     max_build_duration: 60
     instance_type: mac_mini_m2
-    integrations:
-      app_store_connect: runa-fire-app-store-connect
     environment:
       # Misma versión de Flutter con la que se compila y prueba la app de Android.
       flutter: 3.22.3
@@ -16,6 +14,10 @@ workflows:
       vars:
         # Apple ID numérico de la app en App Store Connect (Información de la app).
         APP_STORE_APPLE_ID: 6840049776
+        # Clave API de App Store Connect «Codemagic RUNA FIRE» (el archivo .p8 va como secreto
+        # APP_STORE_CONNECT_PRIVATE_KEY en el grupo runa_fire_firma).
+        APP_STORE_CONNECT_ISSUER_ID: 9df89f49-9479-4769-a4ad-1b43fdc97df9
+        APP_STORE_CONNECT_KEY_IDENTIFIER: V6MW3JGGX8
       groups:
         # Grupo creado en Codemagic (app → Environment variables) con la variable secreta
         # CERTIFICATE_PRIVATE_KEY: llave RSA con la que se crea/reutiliza el certificado de distribución.
@@ -48,5 +50,7 @@ workflows:
       - /tmp/xcodebuild_logs/*.log
     publishing:
       app_store_connect:
-        auth: integration
+        api_key: $APP_STORE_CONNECT_PRIVATE_KEY
+        key_id: $APP_STORE_CONNECT_KEY_IDENTIFIER
+        issuer_id: $APP_STORE_CONNECT_ISSUER_ID
         submit_to_testflight: true
