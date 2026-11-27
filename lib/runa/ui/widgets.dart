@@ -1237,6 +1237,43 @@ class StatStrip extends StatelessWidget {
   }
 }
 
+/// Contador del evento con su texto: «Inscripciones abren en», «cierran en» o «El torneo arranca en».
+class EventCountdown extends StatelessWidget {
+  const EventCountdown({super.key, required this.event, this.compact = false, this.dark = true});
+
+  final EventItem event;
+  final bool compact;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final countdown = event.countdown;
+    if (countdown == null) return const SizedBox.shrink();
+    final (label, target) = countdown;
+    final closing = label.contains('cierran');
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          children: [
+            Icon(closing ? CupertinoIcons.timer : CupertinoIcons.hourglass, size: 15, color: closing ? const Color(0xff3ddc6c) : RunaColors.gold),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                label.toUpperCase(),
+                style: TextStyle(fontFamily: kDisplayFont, fontWeight: FontWeight.w700, fontSize: 12.5, letterSpacing: 0.6, color: dark ? Colors.white.withOpacity(0.85) : RunaColors.text),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        CountdownBlocks(target: target, compact: compact),
+      ],
+    );
+  }
+}
+
 /// Cuenta atrás en bloques (`.countdown`). Se actualiza cada segundo solo
 /// mientras está visible en pantalla.
 class CountdownBlocks extends StatefulWidget {

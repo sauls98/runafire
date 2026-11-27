@@ -175,9 +175,9 @@ class EventDetailPage extends StatelessWidget {
                     const SizedBox(height: 14),
                     Panel(accent: false, child: SlotsBar(event: event)),
                   ],
-                  if (!event.isPast && event.startsAt != null) ...[
+                  if (event.countdown != null) ...[
                     const SizedBox(height: 14),
-                    CountdownBlocks(target: event.startsAt!, compact: true),
+                    EventCountdown(event: event, compact: true, dark: false),
                   ],
                   if (event.description.isNotEmpty) ...[
                     const SizedBox(height: 24),

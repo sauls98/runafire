@@ -375,9 +375,9 @@ class _NextEventCard extends StatelessWidget {
               children: [
                 InfoLine(icon: CupertinoIcons.location, text: event.place, dark: true, maxLines: 1),
                 InfoLine(icon: CupertinoIcons.rosette, text: event.prize, dark: true, maxLines: 1),
-                if (event.startsAt != null) ...[
+                if (event.countdown != null) ...[
                   const SizedBox(height: 14),
-                  CountdownBlocks(target: event.startsAt!),
+                  EventCountdown(event: event),
                 ],
                 if (event.registrationOpen) ...[
                   const SizedBox(height: 14),

@@ -143,6 +143,9 @@ class EventItem {
     this.registered,
     this.window = RegistrationWindow.none,
     this.closesOn,
+    this.registrationOpensAt,
+    this.registrationClosesAt,
+    this.kickoffAt,
     this.prize = '',
     this.fee = '',
     this.rules = const [],
@@ -165,6 +168,26 @@ class EventItem {
   final int? registered;
   final RegistrationWindow window;
   final DateTime? closesOn;
+
+  /// Hora exacta de apertura y cierre de inscripciones y arranque del torneo (para los contadores).
+  final DateTime? registrationOpensAt;
+  final DateTime? registrationClosesAt;
+  final DateTime? kickoffAt;
+
+  /// Contador que corresponde ahora: (texto, hora objetivo) o null.
+  /// Programadas → «Inscripciones abren en»; abiertas → «Inscripciones cierran en»; si no, «El torneo arranca en».
+  (String, DateTime)? get countdown {
+    final now = DateTime.now();
+    final opens = registrationOpensAt;
+    final closes = registrationClosesAt;
+    final kickoff = kickoffAt;
+    if (window == RegistrationWindow.soon && opens != null && opens.isAfter(now)) return ('Inscripciones abren en', opens);
+    if (registrationOpen && closes != null && closes.isAfter(now)) return ('Inscripciones cierran en', closes);
+    if (kickoff != null && kickoff.isAfter(now)) return ('El torneo arranca en', kickoff);
+    final start = startsAt;
+    if (opens == null && closes == null && kickoff == null && start != null && start.isAfter(now)) return ('El evento empieza en', start);
+    return null;
+  }
   final String prize;
   final String fee;
   final List<String> rules;
@@ -292,6 +315,9 @@ class EventItem {
       registered: _int(raw['inscritos'] ?? raw['registered']),
       window: RegistrationWindow.parse(raw['inscripciones'] ?? raw['registration']),
       closesOn: parseLooseDate(_text(raw['cierre_inscripcion'] ?? raw['closes'])),
+      registrationOpensAt: DateTime.tryParse(_text(raw['inscripciones_desde']))?.toLocal(),
+      registrationClosesAt: DateTime.tryParse(_text(raw['inscripciones_hasta']))?.toLocal(),
+      kickoffAt: DateTime.tryParse(_text(raw['arranque']))?.toLocal(),
       prize: _text(raw['premio'] ?? raw['prize']),
       fee: _text(raw['costo'] ?? raw['fee']),
       rules: _strings(raw['reglas'] ?? raw['rules']),
