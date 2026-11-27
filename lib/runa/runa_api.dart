@@ -22,7 +22,7 @@ export 'squad_models.dart';
 class RunaApiConfig {
   static const baseUrl = String.fromEnvironment(
     'RUNA_API_URL',
-    defaultValue: 'https://inscripciones.runafire2026.com/api/app/v1',
+    defaultValue: 'https://runafire2026.com/api/app/v1',
   );
 
   static const appKey = String.fromEnvironment(
