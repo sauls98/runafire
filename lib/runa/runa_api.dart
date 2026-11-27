@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' show Random;
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:http/http.dart' as http;
 
 import 'models.dart';
@@ -98,7 +99,12 @@ class RunaApi {
       version: (data['version'] ?? '').toString(),
       pollEvery: Duration(seconds: seconds.clamp(10, 600)),
       minAppVersion: (app['version_minima'] ?? '').toString(),
-      appUrl: (app['enlace'] ?? '').toString(),
+      // Cada teléfono abre su tienda; «enlace» es el de Android (servidores anteriores).
+      appUrl: () {
+        final ios = (app['enlace_ios'] ?? '').toString();
+        final android = (app['enlace_android'] ?? app['enlace'] ?? '').toString();
+        return defaultTargetPlatform == TargetPlatform.iOS ? (ios.isNotEmpty ? ios : android) : android;
+      }(),
     );
   }
 
