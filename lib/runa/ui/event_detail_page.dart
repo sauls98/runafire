@@ -7,8 +7,9 @@ import '../models.dart';
 import '../theme.dart';
 import 'cards.dart';
 import 'links.dart';
-import 'registration_form_page.dart';
+import 'squads_page.dart';
 import 'result_detail_page.dart';
+import 'edition_links.dart';
 import 'widgets.dart';
 
 class EventDetailPage extends StatelessWidget {
@@ -43,7 +44,8 @@ class EventDetailPage extends StatelessWidget {
               FavoriteButton(
                 active: favorite,
                 color: Colors.white,
-                semanticLabel: favorite ? 'Quitar de favoritos' : 'Guardar en favoritos',
+                semanticLabel:
+                    favorite ? 'Quitar de favoritos' : 'Guardar en favoritos',
                 onPressed: () => state.toggleEventFavorite(event.id),
               ),
               IconButton(
@@ -51,7 +53,8 @@ class EventDetailPage extends StatelessWidget {
                 icon: const Icon(CupertinoIcons.doc_on_doc),
                 onPressed: () async {
                   await copyEventDetails(event);
-                  if (context.mounted) showRunaSnack(context, 'Detalles copiados');
+                  if (context.mounted)
+                    showRunaSnack(context, 'Detalles copiados');
                 },
               ),
             ],
@@ -61,14 +64,24 @@ class EventDetailPage extends StatelessWidget {
                 children: [
                   ColoredBox(
                     color: RunaColors.ink,
-                    child: RunaImage(asset: event.cover, decodeWidth: 1000, alignment: Alignment.topCenter),
+                    child: Hero(
+                      tag: 'runa-event-${event.id}',
+                      child: RunaImage(
+                          asset: event.cover,
+                          decodeWidth: 1000,
+                          alignment: Alignment.topCenter),
+                    ),
                   ),
                   const DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
-                        colors: [Color(0x990d0900), Color(0x000d0900), Color(0xf00d0900)],
+                        colors: [
+                          Color(0x990d0900),
+                          Color(0x000d0900),
+                          Color(0xf00d0900)
+                        ],
                         stops: [0, 0.35, 1],
                       ),
                     ),
@@ -83,7 +96,7 @@ class EventDetailPage extends StatelessWidget {
                         registrationTag(event),
                         const SizedBox(height: 8),
                         Text(
-                          event.name.toUpperCase(),
+                          event.name,
                           style: const TextStyle(
                             fontFamily: kDisplayFont,
                             fontWeight: FontWeight.w700,
@@ -111,9 +124,16 @@ class EventDetailPage extends StatelessWidget {
                         _Fact(
                           icon: CupertinoIcons.calendar,
                           label: 'Fecha',
-                          value: event.date != null ? formatWeekdayDate(event.date!) : (event.rawDate.isEmpty ? 'Por confirmar' : event.rawDate),
+                          value: event.date != null
+                              ? formatWeekdayDate(event.date!)
+                              : (event.rawDate.isEmpty
+                                  ? 'Por confirmar'
+                                  : event.rawDate),
                         ),
-                        _Fact(icon: CupertinoIcons.clock, label: 'Hora', value: event.timeLabelOrEmpty),
+                        _Fact(
+                            icon: CupertinoIcons.clock,
+                            label: 'Hora',
+                            value: event.timeLabelOrEmpty),
                         _Fact(
                           icon: CupertinoIcons.location_solid,
                           label: 'Sede',
@@ -122,18 +142,32 @@ class EventDetailPage extends StatelessWidget {
                               ? null
                               : () async {
                                   final ok = await openMap(event.place);
-                                  if (!ok && context.mounted) showRunaSnack(context, 'No se pudo abrir el mapa', error: true);
+                                  if (!ok && context.mounted)
+                                    showRunaSnack(
+                                        context, 'No se pudo abrir el mapa',
+                                        error: true);
                                 },
                         ),
                         _Fact(
                           icon: CupertinoIcons.gamecontroller_fill,
                           label: 'Modalidad',
-                          value: [event.game, event.modality].where((s) => s.isNotEmpty).join(' · '),
+                          value: [event.game, event.modality]
+                              .where((s) => s.isNotEmpty)
+                              .join(' · '),
                         ),
-                        _Fact(icon: CupertinoIcons.rosette, label: 'Premio', value: event.prize),
-                        _Fact(icon: CupertinoIcons.tickets, label: 'Costo', value: event.fee),
+                        _Fact(
+                            icon: CupertinoIcons.rosette,
+                            label: 'Premio',
+                            value: event.prize),
+                        _Fact(
+                            icon: CupertinoIcons.tickets,
+                            label: 'Costo',
+                            value: event.fee),
                         if (event.closesOn != null && !event.isPast)
-                          _Fact(icon: CupertinoIcons.timer, label: 'Cierre de inscripción', value: formatLongDate(event.closesOn!)),
+                          _Fact(
+                              icon: CupertinoIcons.timer,
+                              label: 'Cierre de inscripción',
+                              value: formatLongDate(event.closesOn!)),
                       ],
                     ),
                   ),
@@ -148,7 +182,8 @@ class EventDetailPage extends StatelessWidget {
                   if (event.description.isNotEmpty) ...[
                     const SizedBox(height: 24),
                     const SectionTitle(title: 'Sobre el', accent: 'evento'),
-                    Text(event.description, style: Theme.of(context).textTheme.bodyLarge),
+                    Text(event.description,
+                        style: Theme.of(context).textTheme.bodyLarge),
                   ],
                   if (event.rules.isNotEmpty) ...[
                     const SizedBox(height: 24),
@@ -159,7 +194,8 @@ class EventDetailPage extends StatelessWidget {
                         children: [
                           for (var i = 0; i < event.rules.length; i++)
                             Padding(
-                              padding: EdgeInsets.only(bottom: i == event.rules.length - 1 ? 0 : 12),
+                              padding: EdgeInsets.only(
+                                  bottom: i == event.rules.length - 1 ? 0 : 12),
                               child: Row(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -167,14 +203,22 @@ class EventDetailPage extends StatelessWidget {
                                     width: 24,
                                     height: 24,
                                     alignment: Alignment.center,
-                                    decoration: BoxDecoration(color: RunaColors.ink, borderRadius: BorderRadius.circular(7)),
+                                    decoration: BoxDecoration(
+                                        color: RunaColors.ink,
+                                        borderRadius: BorderRadius.circular(7)),
                                     child: Text(
                                       '${i + 1}',
-                                      style: const TextStyle(fontFamily: kDisplayFont, fontWeight: FontWeight.w700, color: RunaColors.gold),
+                                      style: const TextStyle(
+                                          fontFamily: kDisplayFont,
+                                          fontWeight: FontWeight.w700,
+                                          color: RunaColors.gold),
                                     ),
                                   ),
                                   const SizedBox(width: 10),
-                                  Expanded(child: Text(event.rules[i], style: const TextStyle(fontSize: 14, height: 1.45))),
+                                  Expanded(
+                                      child: Text(event.rules[i],
+                                          style: const TextStyle(
+                                              fontSize: 14, height: 1.45))),
                                 ],
                               ),
                             ),
@@ -187,6 +231,7 @@ class EventDetailPage extends StatelessWidget {
                     const SectionTitle(title: 'Programa', accent: 'del día'),
                     _Program(sessions: event.sessions),
                   ],
+                  EditionWebLinks(links: event.webLinks),
                   if (!event.isPast) ...[
                     const SizedBox(height: 24),
                     Row(
@@ -195,10 +240,17 @@ class EventDetailPage extends StatelessWidget {
                           child: OutlinedButton.icon(
                             onPressed: () async {
                               final outcome = await state.toggleReminder(event);
-                              if (context.mounted) showRunaSnack(context, outcome.message, error: !outcome.ok);
+                              if (context.mounted)
+                                showRunaSnack(context, outcome.message,
+                                    error: !outcome.ok);
                             },
-                            icon: Icon(reminder ? CupertinoIcons.bell_solid : CupertinoIcons.bell, size: 20),
-                            label: Text(reminder ? 'AVISO ACTIVO' : 'RECORDARME'),
+                            icon: Icon(
+                                reminder
+                                    ? CupertinoIcons.bell_solid
+                                    : CupertinoIcons.bell,
+                                size: 20),
+                            label:
+                                Text(reminder ? 'AVISO ACTIVO' : 'RECORDARME'),
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -206,9 +258,13 @@ class EventDetailPage extends StatelessWidget {
                           child: OutlinedButton.icon(
                             onPressed: () async {
                               final ok = await openCalendar(event);
-                              if (!ok && context.mounted) showRunaSnack(context, 'No se pudo abrir el calendario', error: true);
+                              if (!ok && context.mounted)
+                                showRunaSnack(
+                                    context, 'No se pudo abrir el calendario',
+                                    error: true);
                             },
-                            icon: const Icon(CupertinoIcons.calendar_badge_plus, size: 20),
+                            icon: const Icon(CupertinoIcons.calendar_badge_plus,
+                                size: 20),
                             label: const Text('CALENDARIO'),
                           ),
                         ),
@@ -229,14 +285,15 @@ class EventDetailPage extends StatelessWidget {
                       label: 'Inscribir mi escuadra',
                       icon: CupertinoIcons.person_crop_circle_badge_checkmark,
                       expand: true,
-                      onPressed: () => pushPage(context, RegistrationFormPage(event: event)),
+                      onPressed: () => openSquadRegistration(context),
                     )
                   : CutButton(
                       label: 'Ver resultados',
                       icon: CupertinoIcons.rosette,
                       dark: true,
                       expand: true,
-                      onPressed: () => pushPage(context, ResultDetailPage(result: result!)),
+                      onPressed: () =>
+                          pushPage(context, ResultDetailPage(result: result!)),
                     ),
             )
           : null,
@@ -245,7 +302,11 @@ class EventDetailPage extends StatelessWidget {
 }
 
 class _Fact extends StatelessWidget {
-  const _Fact({required this.icon, required this.label, required this.value, this.onTap});
+  const _Fact(
+      {required this.icon,
+      required this.label,
+      required this.value,
+      this.onTap});
 
   final IconData icon;
   final String label;
@@ -274,15 +335,19 @@ class _Fact extends StatelessWidget {
                       fontFamily: kDisplayFont,
                       fontWeight: FontWeight.w700,
                       fontSize: 11.5,
-                      letterSpacing: 1.2,
+                      letterSpacing: 0.6,
                       color: RunaColors.muted,
                     ),
                   ),
-                  Text(value, style: const TextStyle(fontSize: 14.5, height: 1.3, color: RunaColors.text)),
+                  Text(value,
+                      style: const TextStyle(
+                          fontSize: 14.5, height: 1.3, color: RunaColors.text)),
                 ],
               ),
             ),
-            if (onTap != null) const Icon(CupertinoIcons.arrow_up_right_square, size: 18, color: RunaColors.goldText),
+            if (onTap != null)
+              const Icon(CupertinoIcons.arrow_up_right_square,
+                  size: 18, color: RunaColors.goldText),
           ],
         ),
       ),
@@ -311,7 +376,9 @@ class _Program extends StatelessWidget {
                   SizedBox(
                     width: 64,
                     child: Text(
-                      sessions[i].timeLabel.isEmpty ? '—' : sessions[i].timeLabel,
+                      sessions[i].timeLabel.isEmpty
+                          ? '—'
+                          : sessions[i].timeLabel,
                       style: const TextStyle(
                         fontFamily: kDisplayFont,
                         fontWeight: FontWeight.w700,
@@ -320,7 +387,9 @@ class _Program extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Expanded(child: Text(sessions[i].activity, style: const TextStyle(fontSize: 14.5))),
+                  Expanded(
+                      child: Text(sessions[i].activity,
+                          style: const TextStyle(fontSize: 14.5))),
                 ],
               ),
             ),

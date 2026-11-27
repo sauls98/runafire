@@ -49,12 +49,12 @@ class _OrbsBackgroundState extends State<OrbsBackground> with SingleTickerProvid
                 ? const LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Color(0xfffff3d6), Color(0xffffc46b), Color(0xffff8a4c)],
+                    colors: [Color(0xff2a1f0a), Color(0xff16110a), Color(0xff0a0907)],
                   )
                 : const LinearGradient(
                     begin: Alignment.topCenter,
                     end: Alignment.bottomCenter,
-                    colors: [Color(0xfffbf9f4), Color(0xfff7f7f8)],
+                    colors: [Color(0xff0a0907), Color(0xff15120c)],
                   ),
           ),
         ),
@@ -100,7 +100,7 @@ class _OrbsPainter extends CustomPainter {
     final c = Offset(w * 0.75 + math.sin(phase + 1.4) * 22, h * 0.88 + math.cos(phase + 1.4) * 12);
 
     if (warm) {
-      orb(a, w * 0.55, [Colors.white.withOpacity(0.55), Colors.white.withOpacity(0)]);
+      orb(a, w * 0.55, [const Color(0xffffb800).withOpacity(0.16), const Color(0xffffb800).withOpacity(0)]);
       orb(b, w * 0.5, [const Color(0xffff762e).withOpacity(0.45), const Color(0xffff762e).withOpacity(0)]);
       orb(c, w * 0.6, [const Color(0xfff5a900).withOpacity(0.5), const Color(0xfff5a900).withOpacity(0)]);
       ring(Offset(w * 0.5, h * 0.42), w * 0.42, Colors.white.withOpacity(0.35));
@@ -115,7 +115,7 @@ class _OrbsPainter extends CustomPainter {
         w * 0.16,
         Paint()..shader = kWarmGradient.createShader(Rect.fromCircle(center: Offset(w * 0.86, h * 0.2), radius: w * 0.16)),
       );
-      canvas.drawCircle(Offset(w * 0.74, h * 0.26), w * 0.08, Paint()..color = Colors.white.withOpacity(0.55));
+      canvas.drawCircle(Offset(w * 0.74, h * 0.26), w * 0.08, Paint()..color = const Color(0xffffb800).withOpacity(0.12));
       canvas.drawCircle(Offset(w * 0.1, h * 0.8), w * 0.12, Paint()..color = const Color(0xffff762e).withOpacity(0.18));
       ring(Offset(w * 0.86, h * 0.2), w * 0.24, RunaColors.gold.withOpacity(0.35));
       ring(Offset(w * 0.1, h * 0.8), w * 0.2, const Color(0xffff762e).withOpacity(0.25));
@@ -253,8 +253,8 @@ class GoogleGlyph extends StatelessWidget {
   }
 }
 
-/// Splash animado: degradado cálido, círculos superpuestos, emblema que
-/// aparece con escala y texto naranja.
+/// Splash estilo Apple: negro Runa Fire, el emblema sobre un brillo dorado que respira, «Runa Fire» y una línea de
+/// carga fina. Continúa sin saltos la pantalla de arranque nativa (mismo fondo y emblema al centro).
 class RunaSplash extends StatefulWidget {
   const RunaSplash({super.key});
 
@@ -262,83 +262,98 @@ class RunaSplash extends StatefulWidget {
   State<RunaSplash> createState() => _RunaSplashState();
 }
 
-class _RunaSplashState extends State<RunaSplash> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))
-    ..forward();
+class _RunaSplashState extends State<RunaSplash> with TickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..forward();
+  late final AnimationController _glow = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400))..repeat(reverse: true);
 
   @override
   void dispose() {
     _c.dispose();
+    _glow.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final emblem = CurvedAnimation(parent: _c, curve: const Interval(0, 0.65, curve: Curves.easeOutBack));
-    final text = CurvedAnimation(parent: _c, curve: const Interval(0.35, 1, curve: Curves.easeOutCubic));
+    final emblem = CurvedAnimation(parent: _c, curve: const Interval(0, 0.6, curve: Curves.easeOutCubic));
+    final text = CurvedAnimation(parent: _c, curve: const Interval(0.3, 1, curve: Curves.easeOutCubic));
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: SystemUiOverlayStyle.light,
       child: Scaffold(
-        body: OrbsBackground(
-          warm: true,
-          child: Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                FadeTransition(
-                  opacity: emblem,
-                  child: ScaleTransition(
-                    scale: Tween(begin: 0.6, end: 1.0).animate(emblem),
-                    child: Container(
-                      width: 168,
-                      height: 168,
-                      padding: const EdgeInsets.all(22),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: Colors.white.withOpacity(0.35),
-                        border: Border.all(color: Colors.white.withOpacity(0.8), width: 1.2),
-                        boxShadow: [
-                          BoxShadow(color: const Color(0xffff762e).withOpacity(0.35), blurRadius: 40, offset: const Offset(0, 16)),
+        backgroundColor: const Color(0xff07060a),
+        body: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Brillo dorado que respira detrás del emblema.
+            AnimatedBuilder(
+              animation: _glow,
+              builder: (context, _) => DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: RadialGradient(
+                    center: const Alignment(0, -0.12),
+                    radius: 0.62 + _glow.value * 0.08,
+                    colors: [const Color(0xffffb800).withOpacity(0.20 + _glow.value * 0.08), const Color(0x0007060a)],
+                  ),
+                ),
+              ),
+            ),
+            Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  FadeTransition(
+                    opacity: emblem,
+                    child: ScaleTransition(
+                      scale: Tween(begin: 0.92, end: 1.0).animate(emblem),
+                      child: Image.asset(kRunaEmblemLarge, width: 128, height: 128, cacheWidth: 384),
+                    ),
+                  ),
+                  const SizedBox(height: 26),
+                  FadeTransition(
+                    opacity: text,
+                    child: SlideTransition(
+                      position: Tween(begin: const Offset(0, 0.25), end: Offset.zero).animate(text),
+                      child: Column(
+                        children: [
+                          const Text(
+                            'Runa Fire',
+                            style: TextStyle(fontFamily: kDisplayFont, fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -1.2, color: Colors.white),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'E-sport · Amazonía',
+                            style: TextStyle(fontFamily: kBodyFont, fontSize: 15, fontWeight: FontWeight.w500, letterSpacing: -0.2, color: Colors.white.withOpacity(0.5)),
+                          ),
                         ],
                       ),
-                      child: Image.asset(kRunaEmblemLarge, cacheWidth: 400),
                     ),
                   ),
-                ),
-                const SizedBox(height: 28),
-                FadeTransition(
-                  opacity: text,
-                  child: SlideTransition(
-                    position: Tween(begin: const Offset(0, 0.4), end: Offset.zero).animate(text),
-                    child: Column(
-                      children: [
-                        ShaderMask(
-                          shaderCallback: (rect) => const LinearGradient(
-                            colors: [Color(0xffff762e), Color(0xffd94e0f)],
-                          ).createShader(rect),
-                          child: const Text(
-                            'RUNA FIRE',
-                            style: TextStyle(fontFamily: kHeroFont, fontSize: 40, color: Colors.white, letterSpacing: 2),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'E-SPORT · AMAZONÍA',
-                          style: TextStyle(
-                            fontFamily: kDisplayFont,
-                            fontWeight: FontWeight.w700,
-                            fontSize: 14,
-                            letterSpacing: 4,
-                            color: const Color(0xff7a3a12).withOpacity(0.8),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
+            // Línea de carga fina, estilo Apple.
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: MediaQuery.paddingOf(context).bottom + 54,
+              child: FadeTransition(
+                opacity: text,
+                child: Center(
+                  child: SizedBox(
+                    width: 120,
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        minHeight: 3,
+                        backgroundColor: Colors.white.withOpacity(0.1),
+                        valueColor: const AlwaysStoppedAnimation(Color(0xffffc940)),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

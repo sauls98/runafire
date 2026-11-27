@@ -89,7 +89,7 @@ void main() {
       await store.load();
       expect(store.signedIn, isFalse);
 
-      await store.signIn(code: 'rf-2026-0142', name: 'Jaguares');
+      await store.signInWithGoogle(email: 'Capitan@Gmail.com', name: 'Jaguares', apiToken: 'tok-1');
       final saved = await store.submitRegistration(const Registration(
         code: '',
         team: 'Nueva escuadra',
@@ -103,7 +103,8 @@ void main() {
 
       final reloaded = AccountStore();
       await reloaded.load();
-      expect(reloaded.session?.code, 'RF-2026-0142');
+      expect(reloaded.session?.code, 'capitan@gmail.com');
+      expect(reloaded.session?.connected, isTrue);
       expect(reloaded.localRegistrations.single.team, 'Nueva escuadra');
       expect(reloaded.isNoticeRead('aviso-1'), isTrue);
       expect(reloaded.chat.single.fromUser, isTrue);
@@ -115,10 +116,21 @@ void main() {
       expect(afterSignOut.localRegistrations, hasLength(1));
     });
 
+    test('las sesiones sin validar en el servidor se descartan al abrir', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{
+        AccountStore.sessionKey: jsonEncode({'codigo': 'RF-DEMO', 'nombre': 'Demo', 'demo': true}),
+      });
+      final store = AccountStore();
+      await store.load();
+      expect(store.signedIn, isFalse);
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString(AccountStore.sessionKey), isNull);
+    });
+
     test('el ID de Free Fire queda vinculado a la cuenta de Gmail', () async {
       final store = AccountStore();
       await store.load();
-      await store.signInWithGoogle(email: 'Jugador@Gmail.com', name: 'Jugador Uno');
+      await store.signInWithGoogle(email: 'Jugador@Gmail.com', name: 'Jugador Uno', apiToken: 'tok');
       expect(store.profile, isNull);
       await store.saveProfile(const PlayerProfile(gameId: '512 884 103', nickname: 'Uno', canton: 'Tena'));
       expect(store.profile?.gameId, '512884103');
@@ -130,17 +142,17 @@ void main() {
       expect(store.profile, isNull);
       final reloaded = AccountStore();
       await reloaded.load();
-      await reloaded.signInWithGoogle(email: 'jugador@gmail.com', name: 'Jugador Uno');
+      await reloaded.signInWithGoogle(email: 'jugador@gmail.com', name: 'Jugador Uno', apiToken: 'tok');
       expect(reloaded.profile?.nickname, 'Uno');
 
       // Otra cuenta no lo ve.
-      await reloaded.signInWithGoogle(email: 'otra@gmail.com', name: 'Otra');
+      await reloaded.signInWithGoogle(email: 'otra@gmail.com', name: 'Otra', apiToken: 'tok');
       expect(reloaded.profile, isNull);
 
-      await reloaded.signInWithGoogle(email: 'jugador@gmail.com', name: 'Jugador Uno');
+      await reloaded.signInWithGoogle(email: 'jugador@gmail.com', name: 'Jugador Uno', apiToken: 'tok');
       await reloaded.clearLocalData();
       expect(reloaded.signedIn, isFalse);
-      await reloaded.signInWithGoogle(email: 'jugador@gmail.com', name: 'Jugador Uno');
+      await reloaded.signInWithGoogle(email: 'jugador@gmail.com', name: 'Jugador Uno', apiToken: 'tok');
       expect(reloaded.profile, isNull);
     });
   });

@@ -16,7 +16,7 @@ class AlbumPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final state = RunaScope.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(album.name.toUpperCase())),
+      appBar: AppBar(title: Text(album.name)),
       body: album.photos.isEmpty
           ? const PageBody(
               child: EmptyState(
@@ -49,7 +49,7 @@ class AlbumPage extends StatelessWidget {
               child: Text(
                 '${album.photos.length} FOTOS',
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontFamily: kDisplayFont, fontWeight: FontWeight.w700, color: RunaColors.muted, letterSpacing: 1.2),
+                style: const TextStyle(fontFamily: kDisplayFont, fontWeight: FontWeight.w700, color: RunaColors.muted, letterSpacing: 0.6),
               ),
             ),
     );

@@ -42,3 +42,13 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+.env.runa
+.env*
+
+# Firma de release (no subir al repositorio; respaldar aparte)
+android/key.properties
+*.jks
+*.keystore
+*.apk
+*.aab

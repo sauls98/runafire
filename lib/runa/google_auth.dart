@@ -1,6 +1,8 @@
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'runa_api.dart';
+
 /// Resultado del inicio de sesión con Google.
 class GoogleAccountInfo {
   const GoogleAccountInfo({required this.email, required this.name, this.photoUrl, this.idToken});
@@ -29,7 +31,12 @@ class GoogleAuthException implements Exception {
 /// `applicationId` y la huella SHA-1 de la firma de la app.
 class GoogleAuthService {
   GoogleAuthService({GoogleSignIn? client})
-      : _client = client ?? GoogleSignIn(scopes: const ['email', 'profile']);
+      : _client = client ??
+            GoogleSignIn(
+              scopes: const ['email', 'profile'],
+              // Con el client ID web, Google entrega el id_token que valida el servidor de Runa Fire.
+              serverClientId: RunaApiConfig.googleServerClientId.isEmpty ? null : RunaApiConfig.googleServerClientId,
+            );
 
   final GoogleSignIn _client;
 
@@ -55,7 +62,7 @@ class GoogleAuthService {
       final config = error.code == 'sign_in_failed' && (error.message ?? '').contains('10');
       throw GoogleAuthException(
         config
-            ? 'El inicio con Google aún no está configurado para esta app. Usa la cuenta de prueba por ahora.'
+            ? 'El inicio con Google no está disponible en esta versión de la app. Actualízala e inténtalo de nuevo.'
             : 'No pudimos iniciar sesión con Google. Revisa tu conexión e inténtalo de nuevo.',
       );
     } on MissingPluginException {

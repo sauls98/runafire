@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import 'runa_api.dart';
 
 enum ContentOrigin { cache, remote, bundled }
 
@@ -114,19 +115,24 @@ class ContentRepository {
     AssetBundle? bundle,
     ContentCache? cache,
     String? remoteUrl,
+    String? appKey,
   })  : _client = client ?? http.Client(),
         _bundle = bundle ?? rootBundle,
         _cache = cache ?? PrefsContentCache(),
-        remoteUrl = remoteUrl ?? defaultRemoteUrl;
+        remoteUrl = remoteUrl ?? defaultRemoteUrl,
+        appKey = appKey ?? RunaApiConfig.appKey;
 
   static const assetPath = 'as/runa_fire.json';
+  static const etagKey = 'runa.content.etag';
 
-  /// URL opcional para contenido remoto:
-  /// `flutter run --dart-define=RUNA_CONTENT_URL=https://.../runa_fire.json`
-  static const defaultRemoteUrl =
-      String.fromEnvironment('RUNA_CONTENT_URL', defaultValue: '');
+  /// Contenido remoto: por defecto el paquete de la API de Runa Fire (`/contenido`).
+  /// Otro origen: `--dart-define=RUNA_CONTENT_URL=https://…`; vacío con RUNA_API_URL vacío = solo JSON incluido.
+  static const _contentUrl = String.fromEnvironment('RUNA_CONTENT_URL', defaultValue: '');
+  static String get defaultRemoteUrl =>
+      _contentUrl.isNotEmpty ? _contentUrl : (RunaApiConfig.baseUrl.isEmpty ? '' : '${RunaApiConfig.baseUrl}/contenido');
 
   final String remoteUrl;
+  final String appKey;
 
   bool get hasRemote => remoteUrl.trim().isNotEmpty;
 
@@ -150,11 +156,27 @@ class ContentRepository {
     return _loadBundled();
   }
 
+  /// Descarga con ETag: si el contenido no cambió, el servidor responde 304 sin cuerpo y se reutiliza la caché.
   Future<ContentSnapshot?> _fetchRemote() async {
     try {
-      final response = await _client
-          .get(Uri.parse(remoteUrl), headers: const {'Accept': 'application/json'})
-          .timeout(const Duration(seconds: 10));
+      final cached = await _cache.read();
+      final etag = cached == null ? null : await _readEtag();
+      final response = await _client.get(Uri.parse(remoteUrl), headers: {
+        'Accept': 'application/json',
+        if (appKey.isNotEmpty) 'X-Runa-App-Key': appKey,
+        if (etag != null) 'If-None-Match': etag,
+      }).timeout(const Duration(seconds: 10));
+
+      if (response.statusCode == 304 && cached != null && !cached.content.isEmpty) {
+        final snapshot = ContentSnapshot(
+          content: cached.content,
+          origin: ContentOrigin.remote,
+          fetchedAt: DateTime.now(),
+          payload: cached.payload,
+        );
+        await _cache.write(snapshot);
+        return snapshot;
+      }
       if (response.statusCode < 200 || response.statusCode >= 300) return null;
       final payload = utf8.decode(response.bodyBytes);
       final content = Content.decode(payload);
@@ -166,10 +188,30 @@ class ContentRepository {
         payload: payload,
       );
       await _cache.write(snapshot);
+      await _writeEtag(response.headers['etag']);
       return snapshot;
     } catch (_) {
       return null;
     }
+  }
+
+  Future<String?> _readEtag() async {
+    try {
+      return (await SharedPreferences.getInstance()).getString(etagKey);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _writeEtag(String? etag) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (etag == null || etag.isEmpty) {
+        await prefs.remove(etagKey);
+      } else {
+        await prefs.setString(etagKey, etag);
+      }
+    } catch (_) {}
   }
 
   Future<ContentSnapshot> _loadBundled() async {
@@ -183,6 +225,8 @@ class ContentRepository {
       payload: payload,
     );
     await _cache.write(snapshot);
+    // La caché ahora es el JSON incluido: el ETag remoto ya no la describe.
+    await _writeEtag(null);
     return snapshot;
   }
 

@@ -1,21 +1,25 @@
 import 'dart:ui' show ImageFilter;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../app_state.dart';
+import '../app_version.dart';
+import '../runa_api.dart';
 import '../theme.dart';
 import 'app_shell.dart';
 import 'login_page.dart';
+import 'player_photo.dart';
 import 'premium.dart';
+import 'gamer_profile.dart';
+import 'squads_page.dart';
 import 'widgets.dart';
 
-/// Versión visible en «Acerca de» (mantener igual a `pubspec.yaml`).
-const kAppVersion = '1.0.0';
 
-/// Cantones de Napo para el perfil y las inscripciones.
-const kNapoCantons = ['Tena', 'Archidona', 'Carlos Julio Arosemena Tola', 'El Chaco', 'Quijos', 'Otro'];
+/// Opción para quien vive fuera de los cantones de la edición en curso.
+const kOtherCanton = 'Otro';
 
 /// Perfil del jugador: cuenta de Gmail, ID de Free Fire vinculado, actividad,
 /// almacenamiento y cierre de sesión. Agrupado al estilo de Ajustes de iOS.
@@ -27,8 +31,37 @@ class ProfilePage extends StatelessWidget {
     final state = RunaScope.of(context);
     final session = state.account.session;
     final top = MediaQuery.paddingOf(context).top + kToolbarHeight;
+    if (session != null && session.connected) {
+      final linked = (state.account.profile?.gameId ?? '').isNotEmpty;
+      return AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light,
+        child: Scaffold(
+          backgroundColor: RunaColors.paper,
+          body: MyGamerProfile(
+            onSettings: () => pushPage(context, const AccountSettingsPage()),
+            banner: linked
+                ? null
+                : InkWell(
+                    key: const ValueKey('link-ff-banner'),
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => showGameProfileSheet(context),
+                    child: Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(color: RunaColors.goldSoft, borderRadius: BorderRadius.circular(16), border: Border.all(color: RunaColors.gold.withOpacity(0.5))),
+                      child: const Row(children: [
+                        Icon(CupertinoIcons.game_controller_solid, color: RunaColors.gold),
+                        SizedBox(width: 12),
+                        Expanded(child: Text('Vincula tu ID de Free Fire para inscribirte, ganar XP y competir en los retos.', style: TextStyle(color: RunaColors.text, fontWeight: FontWeight.w600))),
+                        Icon(CupertinoIcons.chevron_right, color: RunaColors.gold),
+                      ]),
+                    ),
+                  ),
+          ),
+        ),
+      );
+    }
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark,
+      value: SystemUiOverlayStyle.light,
       child: Scaffold(
         backgroundColor: Colors.transparent,
         extendBodyBehindAppBar: true,
@@ -39,38 +72,48 @@ class ProfilePage extends StatelessWidget {
               filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: RunaColors.paper.withOpacity(0.72),
-                  border: Border(bottom: BorderSide(color: RunaColors.ink.withOpacity(0.07), width: 0.6)),
+                  color: RunaColors.paper.withOpacity(0.82),
+                  border: Border(
+                      bottom: BorderSide(
+                          color: RunaColors.gold.withOpacity(0.18), width: 0.6)),
                 ),
                 child: AppBar(
-          backgroundColor: Colors.transparent,
-          systemOverlayStyle: SystemUiOverlayStyle.dark,
-          automaticallyImplyLeading: false,
-          leading: Padding(
-            padding: const EdgeInsets.only(left: 8),
-            child: Center(
-              child: GlassIconButton(
-                icon: CupertinoIcons.back,
-                tooltip: 'Volver',
-                onPressed: () => Navigator.of(context).maybePop(),
-              ),
-            ),
-          ),
-          title: const Text(
-            'Perfil',
-            style: TextStyle(fontSize: 17, fontWeight: FontWeight.w600, color: RunaColors.ink),
-          ),
-          centerTitle: true,
-        ),
+                  backgroundColor: Colors.transparent,
+                  systemOverlayStyle: SystemUiOverlayStyle.light,
+                  automaticallyImplyLeading: false,
+                  leading: !Navigator.of(context).canPop()
+                      ? null
+                      : Padding(
+                          padding: const EdgeInsets.only(left: 8),
+                          child: Center(
+                            child: GlassIconButton(
+                              icon: CupertinoIcons.back,
+                              tooltip: 'Volver',
+                              onPressed: () => Navigator.of(context).maybePop(),
+                            ),
+                          ),
+                        ),
+                  title: const Text(
+                    'Perfil',
+                    style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w600,
+                        color: RunaColors.text),
+                  ),
+                  centerTitle: true,
+                ),
               ),
             ),
           ),
         ),
         body: ListView(
-          padding: EdgeInsets.fromLTRB(0, top + 8, 0, MediaQuery.paddingOf(context).bottom + 32),
+          padding: EdgeInsets.fromLTRB(
+              0, top + 8, 0, MediaQuery.paddingOf(context).bottom + 32),
           children: [
             PageBody(
-              child: session == null ? const _SignedOutProfile() : _SignedInProfile(session: session),
+              child: session == null
+                  ? const _SignedOutProfile()
+                  : _SignedInProfile(session: session),
             ),
           ],
         ),
@@ -102,7 +145,8 @@ class _SignedInProfile extends StatelessWidget {
         const SizedBox(height: 16),
         Row(
           children: [
-            _StatTile(value: '${state.registrations.length}', label: 'Inscripciones'),
+            _StatTile(
+                value: '${state.registrations.length}', label: 'Inscripciones'),
             const SizedBox(width: 10),
             _StatTile(value: '${state.favoriteCount}', label: 'Favoritos'),
             const SizedBox(width: 10),
@@ -116,9 +160,46 @@ class _SignedInProfile extends StatelessWidget {
               icon: CupertinoIcons.person_3_fill,
               tint: RunaColors.gold,
               title: 'Mi inscripción',
-              detail: registration == null ? 'Sin inscripción' : registration.stage.label,
+              detail: registration == null
+                  ? 'Sin inscripción'
+                  : registration.stage.label,
               onTap: () => ShellScope.go(context, RunaTab.registration),
             ),
+            if (session.connected) ...[
+              _Row(
+                key: const ValueKey('my-squads'),
+                icon: CupertinoIcons.person_3_fill,
+                tint: const Color(0xffff762e),
+                title: 'Mis escuadras',
+                detail: 'Crear e invitar',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SquadsPage())),
+              ),
+              _Row(
+                key: const ValueKey('player-photo'),
+                icon: CupertinoIcons.camera_fill,
+                tint: state.hasPlayerPhoto ? RunaColors.ok : RunaColors.danger,
+                title: 'Mi foto de jugador',
+                detail: state.hasPlayerPhoto ? 'Lista' : 'Obligatoria',
+                onTap: () => pickAndUploadPlayerPhoto(context),
+              ),
+              _Row(
+                key: const ValueKey('personal-data'),
+                icon: CupertinoIcons.doc_text_fill,
+                tint: RunaColors.gold,
+                title: 'Mis datos para inscribir',
+                detail: state.missingRegistrationData.where((m) => m != 'foto').isEmpty ? 'Completos' : 'Faltan datos',
+                onTap: () => showPersonalDataSheet(context),
+              ),
+            ],
+            if (session.connected)
+              _Row(
+                key: const ValueKey('link-captain'),
+                icon: CupertinoIcons.link_circle_fill,
+                tint: RunaColors.info,
+                title: 'Vincular mis escuadras',
+                detail: 'Como capitán',
+                onTap: () => showLinkCaptainSheet(context),
+              ),
             _Row(
               icon: CupertinoIcons.bell_fill,
               tint: RunaColors.danger,
@@ -137,7 +218,8 @@ class _SignedInProfile extends StatelessWidget {
         ),
         _Group(
           title: 'Datos y almacenamiento',
-          footer: 'El contenido se guarda en el teléfono y se actualiza como máximo cada '
+          footer:
+              'El contenido se guarda en el teléfono y se actualiza como máximo cada '
               '${AppState.freshFor.inMinutes} minutos para no sobrecargar el servidor.',
           children: [
             _Row(
@@ -147,8 +229,17 @@ class _SignedInProfile extends StatelessWidget {
               detail: _ago(state.updatedAt),
               onTap: () async {
                 await state.refresh(force: true);
-                if (context.mounted) showRunaSnack(context, 'Contenido actualizado');
+                if (context.mounted)
+                  showRunaSnack(context, 'Contenido actualizado');
               },
+            ),
+            SwitchListTile.adaptive(
+              key: const ValueKey('reduce-motion'),
+              secondary: const Icon(CupertinoIcons.wand_stars, color: RunaColors.info),
+              title: const Text('Reducir animaciones'),
+              subtitle: const Text('Menos movimiento y transiciones más simples'),
+              value: state.reduceMotion,
+              onChanged: state.setReduceMotion,
             ),
             _Row(
               icon: CupertinoIcons.photo_on_rectangle,
@@ -165,7 +256,8 @@ class _SignedInProfile extends StatelessWidget {
         ),
         const _HelpGroup(),
         _Group(
-          footer: 'Al cerrar sesión se conservan tus inscripciones guardadas y tu ID de juego '
+          footer:
+              'Al cerrar sesión se conservan tus inscripciones guardadas y tu ID de juego '
               'para la próxima vez que ingreses con la misma cuenta.',
           children: [
             _Row(
@@ -187,6 +279,29 @@ class _SignedInProfile extends StatelessWidget {
             ),
           ],
         ),
+        if (session.connected)
+          _Group(
+            title: 'Privacidad y seguridad',
+            footer: 'Eliminar tu cuenta borra tu perfil, fotos, amigos y mensajes. Las inscripciones ya enviadas a un torneo se conservan como registro oficial del campeonato.',
+            children: [
+              _Row(
+                key: const ValueKey('blocked-players'),
+                icon: CupertinoIcons.hand_raised_fill,
+                tint: RunaColors.info,
+                title: 'Jugadores bloqueados',
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BlockedPlayersPage())),
+              ),
+              _Row(
+                key: const ValueKey('delete-account'),
+                icon: CupertinoIcons.delete_solid,
+                tint: RunaColors.danger,
+                title: 'Eliminar mi cuenta',
+                destructive: true,
+                chevron: false,
+                onTap: () => confirmDeleteAccount(context),
+              ),
+            ],
+          ),
         const _VersionFooter(),
       ],
     );
@@ -197,9 +312,11 @@ class _SignedInProfile extends StatelessWidget {
       context: context,
       builder: (context) => CupertinoAlertDialog(
         title: const Text('¿Cerrar sesión?'),
-        content: Text(session.google ? 'Saldrás de ${session.email}.' : 'Saldrás de la cuenta de prueba.'),
+        content: Text('Saldrás de ${session.google ? session.email : session.displayName}.'),
         actions: [
-          CupertinoDialogAction(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          CupertinoDialogAction(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar')),
           CupertinoDialogAction(
             isDestructiveAction: true,
             onPressed: () => Navigator.pop(context, true),
@@ -224,7 +341,9 @@ class _SignedInProfile extends StatelessWidget {
           'el chat con soporte y los avisos leídos. No se puede deshacer.',
         ),
         actions: [
-          CupertinoDialogAction(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+          CupertinoDialogAction(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar')),
           CupertinoDialogAction(
             isDestructiveAction: true,
             onPressed: () => Navigator.pop(context, true),
@@ -249,7 +368,65 @@ String _ago(DateTime? at) {
   return 'Hace ${diff.inDays} d';
 }
 
-const _months = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
+const _months = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic'
+];
+
+/// Cambiar el nombre que vino de Gmail: se guarda en el teléfono y en el servidor (es el que ven los demás jugadores
+/// en comentarios, chats, escuadras y menciones).
+Future<void> editDisplayName(BuildContext context) async {
+  final state = RunaScope.of(context);
+  final session = state.account.session;
+  if (session == null) return;
+  final controller = TextEditingController(text: session.displayName);
+  final name = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Tu nombre en RUNA FIRE'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        TextField(
+          key: const ValueKey('display-name-input'),
+          controller: controller,
+          autofocus: true,
+          maxLength: 40,
+          textCapitalization: TextCapitalization.words,
+          decoration: const InputDecoration(labelText: 'Nombre o apodo'),
+        ),
+        const Text('Así te verán en comentarios, chats y menciones (@). Tu correo de Gmail no cambia.', style: TextStyle(color: RunaColors.muted, fontSize: 12.5)),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        FilledButton(key: const ValueKey('display-name-save'), onPressed: () => Navigator.pop(context, controller.text), child: const Text('Guardar')),
+      ],
+    ),
+  );
+  controller.dispose();
+  final clean = (name ?? '').trim().replaceAll(RegExp(r'\s+'), ' ');
+  if (name == null || !context.mounted || clean == session.displayName) return;
+  if (clean.length < 2) {
+    showRunaSnack(context, 'Escribe al menos 2 letras.', error: true);
+    return;
+  }
+  try {
+    await state.api.updateNickname(session.apiToken, clean);
+    await state.account.renameDisplay(clean);
+    if (context.mounted) showRunaSnack(context, 'Listo, ahora eres $clean.');
+    state.syncNow();
+  } on RunaApiException catch (error) {
+    if (context.mounted) showRunaSnack(context, error.message, error: true);
+  }
+}
 
 class _Header extends StatelessWidget {
   const _Header({required this.session, required this.profile});
@@ -266,21 +443,70 @@ class _Header extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             gradient: RunaColors.goldGradient,
-            boxShadow: [BoxShadow(color: RunaColors.gold.withOpacity(0.35), blurRadius: 30, offset: const Offset(0, 12))],
+            boxShadow: [
+              BoxShadow(
+                  color: RunaColors.gold.withOpacity(0.35),
+                  blurRadius: 30,
+                  offset: const Offset(0, 12))
+            ],
           ),
           child: Container(
             padding: const EdgeInsets.all(3),
-            decoration: const BoxDecoration(shape: BoxShape.circle, color: RunaColors.paper),
-            child: UserAvatar(session: session, size: 92),
+            decoration: const BoxDecoration(
+                shape: BoxShape.circle, color: RunaColors.paper),
+            child: Builder(builder: (context) {
+              final state = RunaScope.of(context);
+              final avatar = state.playerPhoto != null
+                  ? PlayerPhotoAvatar(size: 92, fallback: session.initials)
+                  : UserAvatar(session: session, size: 92);
+              if (!session.connected) return avatar;
+              // Tocar la foto la cambia: es la que usa la organización para identificar al jugador.
+              return GestureDetector(
+                key: const ValueKey('profile-photo'),
+                onTap: () => pickAndUploadPlayerPhoto(context),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    avatar,
+                    Positioned(
+                      right: -2,
+                      bottom: -2,
+                      child: Container(
+                        padding: const EdgeInsets.all(6),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: state.hasPlayerPhoto ? RunaColors.ink : RunaColors.danger,
+                          border: Border.all(color: RunaColors.paper, width: 2),
+                        ),
+                        child: const Icon(CupertinoIcons.camera_fill, size: 14, color: Colors.white),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
           ),
         ),
         const SizedBox(height: 14),
-        Text(
-          session.displayName,
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: RunaColors.ink),
+        InkWell(
+          key: const ValueKey('edit-display-name'),
+          borderRadius: BorderRadius.circular(12),
+          onTap: session.connected ? () => editDisplayName(context) : null,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(
+                child: Text(
+                  session.displayName,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: RunaColors.text),
+                ),
+              ),
+              if (session.connected) const Padding(padding: EdgeInsets.only(left: 6), child: Icon(CupertinoIcons.pencil, size: 18, color: RunaColors.goldText)),
+            ]),
+          ),
         ),
         const SizedBox(height: 4),
         Text(
@@ -296,13 +522,16 @@ class _Header extends StatelessWidget {
           spacing: 8,
           runSpacing: 6,
           children: [
-            _Pill(
-              icon: session.google ? CupertinoIcons.checkmark_seal_fill : CupertinoIcons.lab_flask,
-              label: session.google ? 'Cuenta de Google' : 'Cuenta de prueba',
-              color: session.google ? RunaColors.ok : RunaColors.warn,
+            const _Pill(
+              icon: CupertinoIcons.checkmark_seal_fill,
+              label: 'Cuenta de Google · sincronizada',
+              color: RunaColors.ok,
             ),
             if (profile?.canton.isNotEmpty ?? false)
-              _Pill(icon: CupertinoIcons.location_solid, label: profile!.canton, color: RunaColors.goldText),
+              _Pill(
+                  icon: CupertinoIcons.location_solid,
+                  label: profile!.canton,
+                  color: RunaColors.goldText),
           ],
         ),
       ],
@@ -335,7 +564,8 @@ class _Pill extends StatelessWidget {
             child: Text(
               label,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: color),
+              style: TextStyle(
+                  fontSize: 12.5, fontWeight: FontWeight.w600, color: color),
             ),
           ),
         ],
@@ -358,7 +588,7 @@ class _GameCard extends StatelessWidget {
       fontFamily: kDisplayFont,
       fontWeight: FontWeight.w700,
       fontSize: 12,
-      letterSpacing: 1.6,
+      letterSpacing: 0.6,
       color: RunaColors.gold,
     );
     return Container(
@@ -371,7 +601,12 @@ class _GameCard extends StatelessWidget {
           colors: [Color(0xff3a2f14), Color(0xff15110a), RunaColors.ink],
         ),
         border: Border.all(color: RunaColors.gold.withOpacity(0.3), width: 0.8),
-        boxShadow: [BoxShadow(color: RunaColors.gold.withOpacity(0.22), blurRadius: 30, offset: const Offset(0, 14))],
+        boxShadow: [
+          BoxShadow(
+              color: RunaColors.gold.withOpacity(0.22),
+              blurRadius: 30,
+              offset: const Offset(0, 14))
+        ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(26),
@@ -380,7 +615,10 @@ class _GameCard extends StatelessWidget {
             Positioned(
               right: -30,
               bottom: -30,
-              child: Opacity(opacity: 0.1, child: Image.asset(kRunaEmblemLarge, width: 170, cacheWidth: 340)),
+              child: Opacity(
+                  opacity: 0.1,
+                  child: Image.asset(kRunaEmblemLarge,
+                      width: 170, cacheWidth: 340)),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
@@ -389,13 +627,19 @@ class _GameCard extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      const Icon(CupertinoIcons.game_controller_solid, size: 18, color: RunaColors.gold),
+                      const Icon(CupertinoIcons.game_controller_solid,
+                          size: 18, color: RunaColors.gold),
                       const SizedBox(width: 8),
-                      const Expanded(child: Text('FREE FIRE · ID DE JUGADOR', style: label, overflow: TextOverflow.ellipsis)),
+                      const Expanded(
+                          child: Text('FREE FIRE · ID DE JUGADOR',
+                              style: label, overflow: TextOverflow.ellipsis)),
                       _Pill(
-                        icon: linked ? CupertinoIcons.link : CupertinoIcons.exclamationmark_circle,
+                        icon: linked
+                            ? CupertinoIcons.link
+                            : CupertinoIcons.exclamationmark_circle,
                         label: linked ? 'Vinculado' : 'Sin vincular',
-                        color: linked ? const Color(0xff4cd17a) : RunaColors.gold2,
+                        color:
+                            linked ? const Color(0xff4cd17a) : RunaColors.gold2,
                       ),
                     ],
                   ),
@@ -411,7 +655,7 @@ class _GameCard extends StatelessWidget {
                           fontWeight: FontWeight.w700,
                           fontSize: 38,
                           height: 1,
-                          letterSpacing: 2,
+                          letterSpacing: -0.8,
                           color: Colors.white,
                         ),
                       ),
@@ -425,14 +669,16 @@ class _GameCard extends StatelessWidget {
                       ].join(' · '),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 14, color: RunaColors.onInk),
+                      style: const TextStyle(
+                          fontSize: 14, color: RunaColors.onInk),
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      session.google ? 'Vinculado a ${session.email}' : 'Vinculado a la cuenta de prueba',
+                      'Vinculado a ${session.google ? session.email : session.displayName}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: RunaColors.onInkMuted),
+                      style: const TextStyle(
+                          fontSize: 12, color: RunaColors.onInkMuted),
                     ),
                     const SizedBox(height: 16),
                     Row(
@@ -442,7 +688,8 @@ class _GameCard extends StatelessWidget {
                             icon: CupertinoIcons.doc_on_doc,
                             label: 'Copiar ID',
                             onTap: () {
-                              Clipboard.setData(ClipboardData(text: profile!.gameId));
+                              Clipboard.setData(
+                                  ClipboardData(text: profile!.gameId));
                               HapticFeedback.selectionClick();
                               showRunaSnack(context, 'ID copiado');
                             },
@@ -461,19 +708,27 @@ class _GameCard extends StatelessWidget {
                   ] else ...[
                     const Text(
                       'Vincula tu ID de Free Fire',
-                      style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700, letterSpacing: -0.3, color: Colors.white),
+                      style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.3,
+                          color: Colors.white),
                     ),
                     const SizedBox(height: 6),
                     const Text(
                       'Tus inscripciones se completan solas y la organización puede verificar tu cuenta '
                       'antes de entregar las claves de sala.',
-                      style: TextStyle(fontSize: 13.5, height: 1.4, color: RunaColors.onInkMuted),
+                      style: TextStyle(
+                          fontSize: 13.5,
+                          height: 1.4,
+                          color: RunaColors.onInkMuted),
                     ),
                     const SizedBox(height: 16),
                     GradientButton(
                       key: const ValueKey('link-game-id'),
                       label: 'Vincular ID de juego',
-                      leading: const Icon(CupertinoIcons.link, color: Colors.white, size: 20),
+                      leading: const Icon(CupertinoIcons.link,
+                          color: Colors.white, size: 20),
                       onPressed: () => showGameProfileSheet(context),
                     ),
                   ],
@@ -488,7 +743,8 @@ class _GameCard extends StatelessWidget {
 }
 
 class _DarkButton extends StatelessWidget {
-  const _DarkButton({required this.icon, required this.label, required this.onTap});
+  const _DarkButton(
+      {required this.icon, required this.label, required this.onTap});
 
   final IconData icon;
   final String label;
@@ -514,7 +770,10 @@ class _DarkButton extends StatelessWidget {
               child: Text(
                 label,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Colors.white),
+                style: const TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white),
               ),
             ),
           ],
@@ -547,7 +806,7 @@ class _StatTile extends StatelessWidget {
                 fontWeight: FontWeight.w700,
                 fontSize: 26,
                 height: 1,
-                color: RunaColors.ink,
+                color: RunaColors.text,
               ),
             ),
             const SizedBox(height: 4),
@@ -582,13 +841,18 @@ class _SignedOutProfile extends StatelessWidget {
         const Text(
           'Tu perfil Runa Fire',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700, letterSpacing: -0.5, color: RunaColors.ink),
+          style: TextStyle(
+              fontSize: 26,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.5,
+              color: RunaColors.text),
         ),
         const SizedBox(height: 6),
         const Text(
           'Ingresa con Gmail para vincular tu ID de Free Fire, seguir tus inscripciones y recibir las claves de sala.',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 14.5, height: 1.45, color: RunaColors.muted),
+          style:
+              TextStyle(fontSize: 14.5, height: 1.45, color: RunaColors.muted),
         ),
         const SizedBox(height: 22),
         GradientButton(
@@ -651,23 +915,32 @@ class _HelpGroup extends StatelessWidget {
               children: [
                 Image.asset(kRunaEmblemLarge, width: 84, cacheWidth: 250),
                 const SizedBox(height: 10),
-                const Text('RUNA FIRE', style: TextStyle(fontFamily: kHeroFont, fontSize: 28, color: RunaColors.ink)),
+                const Text('RUNA FIRE',
+                    style: TextStyle(
+                        fontFamily: kHeroFont,
+                        fontSize: 28,
+                        color: RunaColors.gold)),
                 const SizedBox(height: 4),
                 Text(
-                  brand?.tagline.isNotEmpty == true ? brand!.tagline : 'Organizadores de eventos e-sport',
+                  brand?.tagline.isNotEmpty == true
+                      ? brand!.tagline
+                      : 'Organizadores de eventos e-sport',
                   textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 14.5, color: RunaColors.muted),
+                  style:
+                      const TextStyle(fontSize: 14.5, color: RunaColors.muted),
                 ),
                 if (brand?.origin.isNotEmpty == true) ...[
                   const SizedBox(height: 10),
                   Text(
                     brand!.origin,
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 13.5, height: 1.45, color: RunaColors.text),
+                    style: const TextStyle(
+                        fontSize: 13.5, height: 1.45, color: RunaColors.text),
                   ),
                 ],
                 const SizedBox(height: 16),
-                const Text('Versión $kAppVersion', style: TextStyle(fontSize: 12, color: RunaColors.faint)),
+                const Text('Versión $kAppVersion',
+                    style: TextStyle(fontSize: 12, color: RunaColors.faint)),
               ],
             ),
           ),
@@ -712,7 +985,10 @@ class _Group extends StatelessWidget {
               padding: const EdgeInsets.only(left: 16, bottom: 8),
               child: Text(
                 title!.toUpperCase(),
-                style: const TextStyle(fontSize: 12.5, letterSpacing: 0.4, color: RunaColors.muted),
+                style: const TextStyle(
+                    fontSize: 12.5,
+                    letterSpacing: 0.4,
+                    color: RunaColors.muted),
               ),
             ),
           Glass(
@@ -725,7 +1001,10 @@ class _Group extends StatelessWidget {
                   if (i > 0)
                     Padding(
                       padding: const EdgeInsets.only(left: 62),
-                      child: Divider(height: 0.6, thickness: 0.6, color: RunaColors.ink.withOpacity(0.08)),
+                      child: Divider(
+                          height: 0.6,
+                          thickness: 0.6,
+                          color: RunaColors.line),
                     ),
                   children[i],
                 ],
@@ -735,7 +1014,9 @@ class _Group extends StatelessWidget {
           if (footer != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-              child: Text(footer!, style: const TextStyle(fontSize: 12.5, height: 1.4, color: RunaColors.faint)),
+              child: Text(footer!,
+                  style: const TextStyle(
+                      fontSize: 12.5, height: 1.4, color: RunaColors.faint)),
             ),
         ],
       ),
@@ -791,7 +1072,11 @@ class _Row extends StatelessWidget {
                       colors: [Color.lerp(tint, Colors.white, 0.18)!, tint],
                     ),
                   ),
-                  child: Icon(icon, size: 18, color: tint == RunaColors.ink ? RunaColors.gold : Colors.white),
+                  child: Icon(icon,
+                      size: 18,
+                      color: tint == RunaColors.ink
+                          ? RunaColors.gold
+                          : Colors.white),
                 ),
                 const SizedBox(width: 16),
                 Expanded(
@@ -802,17 +1087,25 @@ class _Row extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontSize: 16,
-                      fontWeight: destructive ? FontWeight.w600 : FontWeight.w500,
-                      color: destructive ? RunaColors.danger : RunaColors.ink,
+                      fontWeight:
+                          destructive ? FontWeight.w600 : FontWeight.w500,
+                      color: destructive ? RunaColors.danger : RunaColors.text,
                     ),
                   ),
                 ),
                 if (badge > 0)
                   Container(
                     margin: const EdgeInsets.only(left: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(color: RunaColors.danger, borderRadius: BorderRadius.circular(20)),
-                    child: Text('$badge', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Colors.white)),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                        color: RunaColors.danger,
+                        borderRadius: BorderRadius.circular(20)),
+                    child: Text('$badge',
+                        style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white)),
                   )
                 else if (detail.isNotEmpty)
                   Expanded(
@@ -824,13 +1117,15 @@ class _Row extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.right,
-                        style: const TextStyle(fontSize: 14.5, color: RunaColors.faint),
+                        style: const TextStyle(
+                            fontSize: 14.5, color: RunaColors.faint),
                       ),
                     ),
                   ),
                 if (chevron) ...[
                   const SizedBox(width: 6),
-                  Icon(CupertinoIcons.chevron_forward, size: 16, color: RunaColors.ink.withOpacity(0.25)),
+                  Icon(CupertinoIcons.chevron_forward,
+                      size: 16, color: RunaColors.faint),
                 ],
               ],
             ),
@@ -870,18 +1165,33 @@ class _GameProfileSheetState extends State<_GameProfileSheet> {
   String? _canton;
   bool _loaded = false;
 
+  /// Cantones de la edición en curso (los manda el servidor: Orellana, Napo…).
+  List<String> _cantons = const [kOtherCanton];
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_loaded) return;
     _loaded = true;
-    final profile = RunaScope.of(context).account.profile;
+    final state = RunaScope.of(context);
+    final profile = state.account.profile;
     if (profile != null) {
       _id.text = profile.gameId;
       _nick.text = profile.nickname;
       _phone.text = profile.phone;
-      _canton = kNapoCantons.contains(profile.canton) ? profile.canton : null;
+      if (profile.canton.isNotEmpty) {
+        _canton = profile.canton;
+        _cantons = [profile.canton, if (profile.canton != kOtherCanton) kOtherCanton];
+      }
     }
+    state.api.registrationWindow().then((window) {
+      if (!mounted || window.cantons.isEmpty) return;
+      setState(() {
+        _cantons = [for (final c in window.cantons) c.name, kOtherCanton];
+        // Un cantón de otra edición (p. ej. Tena en la edición de Orellana) ya no aplica.
+        if (_canton != null && !_cantons.contains(_canton)) _canton = null;
+      });
+    }).catchError((Object _) {});
   }
 
   @override
@@ -899,12 +1209,21 @@ class _GameProfileSheetState extends State<_GameProfileSheet> {
     }
     final state = RunaScope.of(context);
     final navigator = Navigator.of(context);
-    await state.account.saveProfile(
-      PlayerProfile(gameId: _id.text, nickname: _nick.text, canton: _canton ?? '', phone: _phone.text),
+    final messenger = ScaffoldMessenger.of(context);
+    final error = await state.saveProfile(
+      PlayerProfile(
+          gameId: _id.text,
+          nickname: _nick.text,
+          canton: _canton ?? '',
+          phone: _phone.text),
     );
     HapticFeedback.mediumImpact();
     navigator.pop();
-    if (mounted) showRunaSnack(context, 'ID de Free Fire vinculado');
+    messenger.showSnackBar(SnackBar(
+      content: Text(error == null
+          ? 'ID de Free Fire vinculado'
+          : 'Guardado en el teléfono. El servidor dijo: $error'),
+    ));
   }
 
   Future<void> _unlink() async {
@@ -939,20 +1258,27 @@ class _GameProfileSheetState extends State<_GameProfileSheet> {
                         width: 38,
                         height: 5,
                         decoration: BoxDecoration(
-                          color: RunaColors.ink.withOpacity(0.15),
+                          color: RunaColors.lineStrong,
                           borderRadius: BorderRadius.circular(3),
                         ),
                       ),
                     ),
                     const SizedBox(height: 18),
                     Text(
-                      linked ? 'Editar datos de jugador' : 'Vincular ID de Free Fire',
-                      style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700, letterSpacing: -0.4, color: RunaColors.ink),
+                      linked
+                          ? 'Editar datos de jugador'
+                          : 'Vincular ID de Free Fire',
+                      style: const TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.4,
+                          color: RunaColors.text),
                     ),
                     const SizedBox(height: 6),
                     const Text(
                       'En Free Fire toca tu avatar (arriba a la izquierda): el ID aparece debajo de tu nombre.',
-                      style: TextStyle(fontSize: 13.5, height: 1.4, color: RunaColors.muted),
+                      style: TextStyle(
+                          fontSize: 13.5, height: 1.4, color: RunaColors.muted),
                     ),
                     const SizedBox(height: 18),
                     TextFormField(
@@ -960,7 +1286,10 @@ class _GameProfileSheetState extends State<_GameProfileSheet> {
                       controller: _id,
                       keyboardType: TextInputType.number,
                       textInputAction: TextInputAction.next,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(12)],
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(12)
+                      ],
                       decoration: const InputDecoration(
                         labelText: 'ID de jugador',
                         hintText: 'Ej. 123456789',
@@ -969,7 +1298,8 @@ class _GameProfileSheetState extends State<_GameProfileSheet> {
                       validator: (v) {
                         final value = (v ?? '').trim();
                         if (value.isEmpty) return 'Escribe tu ID de Free Fire';
-                        if (value.length < 8) return 'El ID tiene entre 8 y 12 dígitos';
+                        if (value.length < 8)
+                          return 'El ID tiene entre 8 y 12 dígitos';
                         return null;
                       },
                     ),
@@ -983,7 +1313,8 @@ class _GameProfileSheetState extends State<_GameProfileSheet> {
                         labelText: 'Apodo en el juego',
                         prefixIcon: Icon(CupertinoIcons.person),
                       ),
-                      validator: (v) => (v ?? '').trim().isEmpty ? 'Escribe tu apodo' : null,
+                      validator: (v) =>
+                          (v ?? '').trim().isEmpty ? 'Escribe tu apodo' : null,
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
@@ -993,14 +1324,20 @@ class _GameProfileSheetState extends State<_GameProfileSheet> {
                         labelText: 'Cantón',
                         prefixIcon: Icon(CupertinoIcons.location),
                       ),
-                      items: [for (final c in kNapoCantons) DropdownMenuItem(value: c, child: Text(c))],
+                      items: [
+                        for (final c in _cantons)
+                          DropdownMenuItem(value: c, child: Text(c))
+                      ],
                       onChanged: (v) => setState(() => _canton = v),
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: _phone,
                       keyboardType: TextInputType.phone,
-                      inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)],
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        LengthLimitingTextInputFormatter(10)
+                      ],
                       decoration: const InputDecoration(
                         labelText: 'WhatsApp (opcional)',
                         hintText: '09XXXXXXXX',
@@ -1008,7 +1345,8 @@ class _GameProfileSheetState extends State<_GameProfileSheet> {
                       ),
                       validator: (v) {
                         final value = (v ?? '').trim();
-                        if (value.isNotEmpty && value.length != 10) return 'Debe tener 10 dígitos';
+                        if (value.isNotEmpty && value.length != 10)
+                          return 'Debe tener 10 dígitos';
                         return null;
                       },
                     ),
@@ -1034,6 +1372,273 @@ class _GameProfileSheetState extends State<_GameProfileSheet> {
           ),
         ),
       ),
+    );
+  }
+}
+
+// ===========================================================================
+// Hoja para vincular las escuadras donde el jugador es capitán
+// ===========================================================================
+
+Future<void> showLinkCaptainSheet(BuildContext context) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: false,
+    backgroundColor: Colors.transparent,
+    builder: (_) => const _LinkCaptainSheet(),
+  );
+}
+
+class _LinkCaptainSheet extends StatefulWidget {
+  const _LinkCaptainSheet();
+
+  @override
+  State<_LinkCaptainSheet> createState() => _LinkCaptainSheetState();
+}
+
+class _LinkCaptainSheetState extends State<_LinkCaptainSheet> {
+  final _form = GlobalKey<FormState>();
+  final _id = TextEditingController();
+  final _cedula = TextEditingController();
+  bool _busy = false;
+  String? _error;
+  bool _loaded = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loaded) return;
+    _loaded = true;
+    _id.text = RunaScope.of(context).account.profile?.gameId ?? '';
+  }
+
+  @override
+  void dispose() {
+    _id.dispose();
+    _cedula.dispose();
+    super.dispose();
+  }
+
+  Future<void> _link() async {
+    if (!(_form.currentState?.validate() ?? false)) return;
+    final state = RunaScope.of(context);
+    final navigator = Navigator.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      final count = await state.linkCaptain(
+          gameId: _id.text.trim(), cedula: _cedula.text.trim());
+      HapticFeedback.mediumImpact();
+      navigator.pop();
+      messenger.showSnackBar(SnackBar(
+          content: Text(count == 1
+              ? 'Escuadra vinculada a tu cuenta'
+              : '$count escuadras vinculadas a tu cuenta')));
+    } on RunaApiException catch (error) {
+      HapticFeedback.heavyImpact();
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = error.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+        child: Glass(
+          radius: 30,
+          opacity: 0.92,
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+          child: SafeArea(
+            top: false,
+            child: Form(
+              key: _form,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Text(
+                    'Vincular mis escuadras',
+                    style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -0.4,
+                        color: RunaColors.text),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'Como en el bot de Telegram: tu ID de Free Fire de capitán y tu cédula como contraseña. La cédula no se guarda en la app.',
+                    style: TextStyle(
+                        fontSize: 13.5, height: 1.4, color: RunaColors.muted),
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    controller: _id,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(20)
+                    ],
+                    decoration: const InputDecoration(
+                        labelText: 'ID de Free Fire del capitán',
+                        prefixIcon: Icon(CupertinoIcons.game_controller)),
+                    validator: (v) => (v ?? '').trim().length < 5
+                        ? 'Escribe tu ID de Free Fire'
+                        : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: _cedula,
+                    keyboardType: TextInputType.number,
+                    obscureText: true,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.digitsOnly,
+                      LengthLimitingTextInputFormatter(10)
+                    ],
+                    decoration: const InputDecoration(
+                        labelText: 'Cédula (10 números)',
+                        prefixIcon: Icon(CupertinoIcons.lock)),
+                    validator: (v) => (v ?? '').trim().length != 10
+                        ? 'La cédula tiene 10 números'
+                        : null,
+                  ),
+                  if (_error != null) ...[
+                    const SizedBox(height: 12),
+                    Text(_error!,
+                        style: const TextStyle(
+                            fontSize: 13, color: RunaColors.danger)),
+                  ],
+                  const SizedBox(height: 18),
+                  GradientButton(
+                      label: 'Vincular', busy: _busy, onPressed: _link),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Elimina la cuenta de la app (requisito de Google Play): hay que escribir ELIMINAR para confirmar.
+Future<void> confirmDeleteAccount(BuildContext context) async {
+  final controller = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Eliminar mi cuenta'),
+      content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Se borran tu perfil, fotos, amigos, mensajes y escuadras en formación. No se puede deshacer.'),
+        const SizedBox(height: 12),
+        TextField(controller: controller, decoration: const InputDecoration(labelText: 'Escribe ELIMINAR para confirmar')),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: RunaColors.danger),
+          onPressed: () => Navigator.pop(context, controller.text.trim().toUpperCase() == 'ELIMINAR'),
+          child: const Text('Eliminar'),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+  if (ok != true || !context.mounted) return;
+  final state = RunaScope.of(context);
+  try {
+    await state.api.deleteAccount(state.account.session?.apiToken ?? '');
+    await state.signOut();
+    if (context.mounted) showRunaSnack(context, 'Tu cuenta fue eliminada.');
+  } on RunaApiException catch (error) {
+    if (context.mounted) showRunaSnack(context, error.message, error: true);
+  }
+}
+
+/// Jugadores que bloqueé (puedo desbloquearlos).
+class BlockedPlayersPage extends StatefulWidget {
+  const BlockedPlayersPage({super.key});
+
+  @override
+  State<BlockedPlayersPage> createState() => _BlockedPlayersPageState();
+}
+
+class _BlockedPlayersPageState extends State<BlockedPlayersPage> {
+  List<BlockedPlayer>? _items;
+  bool _started = false;
+
+  String get _token => RunaScope.of(context).account.session?.apiToken ?? '';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final items = await RunaScope.of(context).api.blockedPlayers(_token);
+      if (mounted) setState(() => _items = items);
+    } on RunaApiException catch (error) {
+      if (mounted) {
+        setState(() => _items = const []);
+        showRunaSnack(context, error.message, error: true);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final items = _items;
+    return Scaffold(
+      appBar: AppBar(title: const Text('BLOQUEADOS')),
+      body: items == null
+          ? const Center(child: CircularProgressIndicator())
+          : items.isEmpty
+              ? const Center(child: Text('No has bloqueado a nadie.'))
+              : ListView(children: [
+                  for (final p in items)
+                    ListTile(
+                      leading: CircleAvatar(backgroundImage: p.photo != null ? CachedNetworkImageProvider(p.photo!) : null, child: p.photo == null ? Text(p.nickname.isEmpty ? '?' : p.nickname[0]) : null),
+                      title: Text(p.nickname),
+                      trailing: TextButton(
+                        onPressed: () async {
+                          await RunaScope.of(context).api.unblockPlayer(_token, p.id);
+                          await _load();
+                        },
+                        child: const Text('Desbloquear'),
+                      ),
+                    ),
+                ]),
+    );
+  }
+}
+
+/// Ajustes de la cuenta: ID de Free Fire, inscripción, escuadras, datos, notificaciones, almacenamiento, ayuda,
+/// privacidad y sesión (lo que antes estaba debajo del perfil).
+class AccountSettingsPage extends StatelessWidget {
+  const AccountSettingsPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final session = RunaScope.of(context).account.session;
+    return Scaffold(
+      appBar: AppBar(title: const Text('AJUSTES')),
+      body: ListView(padding: EdgeInsets.fromLTRB(0, 8, 0, MediaQuery.paddingOf(context).bottom + 32), children: [
+        PageBody(child: session == null ? const _SignedOutProfile() : _SignedInProfile(session: session)),
+      ]),
     );
   }
 }

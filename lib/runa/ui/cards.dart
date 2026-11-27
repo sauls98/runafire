@@ -9,8 +9,11 @@ import 'widgets.dart';
 
 /// Estado de inscripción de un evento como etiqueta.
 Tag registrationTag(EventItem event) {
-  if (event.isPast) return const Tag(label: 'Finalizado', tone: TagTone.neutral);
-  if (event.isToday) return const Tag(label: 'Hoy', tone: TagTone.danger, icon: CupertinoIcons.circle_fill);
+  if (event.isPast)
+    return const Tag(label: 'Finalizado', tone: TagTone.neutral);
+  if (event.isToday)
+    return const Tag(
+        label: 'Hoy', tone: TagTone.danger, icon: CupertinoIcons.circle_fill);
   switch (event.window) {
     case RegistrationWindow.open:
       return const Tag(label: 'Inscripciones abiertas', tone: TagTone.ok);
@@ -25,7 +28,8 @@ Tag registrationTag(EventItem event) {
 
 /// Tarjeta de evento con portada (`.card` + `.card-media`).
 class EventCard extends StatelessWidget {
-  const EventCard({super.key, required this.event, required this.onTap, this.onRegister});
+  const EventCard(
+      {super.key, required this.event, required this.onTap, this.onRegister});
 
   final EventItem event;
   final VoidCallback onTap;
@@ -48,15 +52,23 @@ class EventCard extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(kRunaRadius)),
+                  borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(kRunaRadius)),
                   child: ColoredBox(
                     color: RunaColors.ink,
-                    child: RunaImage(asset: event.cover, decodeWidth: 720, alignment: Alignment.topCenter),
+                    child: Hero(
+                      tag: 'runa-event-${event.id}',
+                      child: RunaImage(
+                          asset: event.cover,
+                          decodeWidth: 720,
+                          alignment: Alignment.topCenter),
+                    ),
                   ),
                 ),
                 const DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(kRunaRadius)),
+                    borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(kRunaRadius)),
                     gradient: LinearGradient(
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
@@ -72,7 +84,9 @@ class EventCard extends StatelessWidget {
                   child: FavoriteButton(
                     active: favorite,
                     color: Colors.white,
-                    semanticLabel: favorite ? 'Quitar de favoritos' : 'Guardar en favoritos',
+                    semanticLabel: favorite
+                        ? 'Quitar de favoritos'
+                        : 'Guardar en favoritos',
                     onPressed: () => state.toggleEventFavorite(event.id),
                   ),
                 ),
@@ -89,17 +103,20 @@ class EventCard extends StatelessWidget {
                           children: [
                             if (event.modality.isNotEmpty)
                               Text(
-                                [event.game, event.modality].where((s) => s.isNotEmpty).join(' · ').toUpperCase(),
+                                [event.game, event.modality]
+                                    .where((s) => s.isNotEmpty)
+                                    .join(' · ')
+                                    .toUpperCase(),
                                 style: const TextStyle(
                                   fontFamily: kDisplayFont,
                                   fontWeight: FontWeight.w700,
                                   fontSize: 12,
-                                  letterSpacing: 1.2,
+                                  letterSpacing: 0.6,
                                   color: RunaColors.gold,
                                 ),
                               ),
                             Text(
-                              event.name.toUpperCase(),
+                              event.name,
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -133,12 +150,21 @@ class EventCard extends StatelessWidget {
                       InfoLine(
                         icon: CupertinoIcons.clock,
                         text: [
-                          if (event.date != null) formatWeekdayDate(event.date!) else event.rawDate,
+                          if (event.date != null)
+                            formatWeekdayDate(event.date!)
+                          else
+                            event.rawDate,
                           event.timeLabelOrEmpty,
                         ].where((s) => s.isNotEmpty).join(' · '),
                       ),
-                      InfoLine(icon: CupertinoIcons.location, text: event.place, maxLines: 1),
-                      InfoLine(icon: CupertinoIcons.rosette, text: event.prize, maxLines: 1),
+                      InfoLine(
+                          icon: CupertinoIcons.location,
+                          text: event.place,
+                          maxLines: 1),
+                      InfoLine(
+                          icon: CupertinoIcons.rosette,
+                          text: event.prize,
+                          maxLines: 1),
                     ],
                   ),
                 ),
@@ -159,12 +185,16 @@ class EventCard extends StatelessWidget {
                       Expanded(
                         child: Text(
                           'Cierre: ${formatLongDate(event.closesOn!)}',
-                          style: const TextStyle(fontSize: 12.5, color: RunaColors.muted),
+                          style: const TextStyle(
+                              fontSize: 12.5, color: RunaColors.muted),
                         ),
                       )
                     else
                       const Spacer(),
-                    CutButton(label: 'Inscribirme', icon: CupertinoIcons.person_crop_circle_badge_checkmark, onPressed: onRegister),
+                    CutButton(
+                        label: 'Inscribirme',
+                        icon: CupertinoIcons.person_crop_circle_badge_checkmark,
+                        onPressed: onRegister),
                   ],
                 ),
               ),
@@ -196,8 +226,14 @@ class EventRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(event.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
-                InfoLine(icon: CupertinoIcons.location, text: event.place, maxLines: 1),
+                Text(event.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.titleSmall),
+                InfoLine(
+                    icon: CupertinoIcons.location,
+                    text: event.place,
+                    maxLines: 1),
               ],
             ),
           ),
@@ -211,7 +247,8 @@ class EventRow extends StatelessWidget {
 
 /// Tarjeta de noticia (`.news-grid .card`).
 class NewsCard extends StatelessWidget {
-  const NewsCard({super.key, required this.item, required this.onTap, this.large = false});
+  const NewsCard(
+      {super.key, required this.item, required this.onTap, this.large = false});
 
   final NewsItem item;
   final VoidCallback onTap;
@@ -239,13 +276,17 @@ class NewsCard extends StatelessWidget {
                         fontFamily: kDisplayFont,
                         fontWeight: FontWeight.w700,
                         fontSize: 11.5,
-                        letterSpacing: 1.2,
+                        letterSpacing: 0.6,
                         color: RunaColors.goldText,
                       ),
                     ),
-                  Text(item.title, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.titleSmall),
+                  Text(item.title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.titleSmall),
                   const SizedBox(height: 3),
-                  Text(item.dateLabel, style: Theme.of(context).textTheme.bodySmall),
+                  Text(item.dateLabel,
+                      style: Theme.of(context).textTheme.bodySmall),
                 ],
               ),
             ),
@@ -263,7 +304,8 @@ class NewsCard extends StatelessWidget {
           AspectRatio(
             aspectRatio: 16 / 9,
             child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(top: Radius.circular(kRunaRadius)),
+              borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(kRunaRadius)),
               child: RunaImage(asset: item.image, decodeWidth: 720),
             ),
           ),
@@ -274,7 +316,8 @@ class NewsCard extends StatelessWidget {
               children: [
                 Row(
                   children: [
-                    if (item.tag.isNotEmpty) Flexible(child: Tag(label: item.tag, tone: TagTone.gold)),
+                    if (item.tag.isNotEmpty)
+                      Flexible(child: Tag(label: item.tag, tone: TagTone.gold)),
                     const SizedBox(width: 10),
                     const Spacer(),
                     Flexible(
@@ -290,9 +333,13 @@ class NewsCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 10),
-                Text(item.title.toUpperCase(), style: Theme.of(context).textTheme.titleLarge),
+                Text(item.title,
+                    style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 6),
-                Text(item.summary, maxLines: 3, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodyMedium),
+                Text(item.summary,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.bodyMedium),
               ],
             ),
           ),
@@ -325,13 +372,16 @@ class ResultCard extends StatelessWidget {
               fit: StackFit.expand,
               children: [
                 ClipRRect(
-                  borderRadius: const BorderRadius.vertical(top: Radius.circular(kRunaRadius)),
+                  borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(kRunaRadius)),
                   child: RunaImage(asset: result.cover, decodeWidth: 720),
                 ),
                 const DecoratedBox(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.vertical(top: Radius.circular(kRunaRadius)),
-                    gradient: LinearGradient(colors: [Color(0xee0d0900), Color(0x660d0900)]),
+                    borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(kRunaRadius)),
+                    gradient: LinearGradient(
+                        colors: [Color(0xee0d0900), Color(0x660d0900)]),
                   ),
                 ),
                 Padding(
@@ -346,12 +396,12 @@ class ResultCard extends StatelessWidget {
                           fontFamily: kDisplayFont,
                           fontWeight: FontWeight.w700,
                           fontSize: 12,
-                          letterSpacing: 1.2,
+                          letterSpacing: 0.6,
                           color: RunaColors.gold,
                         ),
                       ),
                       Text(
-                        result.event.toUpperCase(),
+                        result.event,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
@@ -376,8 +426,11 @@ class ResultCard extends StatelessWidget {
                   Container(
                     width: 44,
                     height: 44,
-                    decoration: BoxDecoration(gradient: RunaColors.goldGradient, borderRadius: BorderRadius.circular(12)),
-                    child: const Icon(CupertinoIcons.rosette, color: RunaColors.ink),
+                    decoration: BoxDecoration(
+                        gradient: RunaColors.goldGradient,
+                        borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(CupertinoIcons.rosette,
+                        color: RunaColors.ink),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -390,11 +443,12 @@ class ResultCard extends StatelessWidget {
                             fontFamily: kDisplayFont,
                             fontWeight: FontWeight.w700,
                             fontSize: 11.5,
-                            letterSpacing: 1.4,
+                            letterSpacing: 0.6,
                             color: RunaColors.goldText,
                           ),
                         ),
-                        Text(champion.team.toUpperCase(), style: Theme.of(context).textTheme.titleMedium),
+                        Text(champion.team,
+                            style: Theme.of(context).textTheme.titleMedium),
                       ],
                     ),
                   ),
@@ -403,9 +457,18 @@ class ResultCard extends StatelessWidget {
                     children: [
                       Text(
                         '${champion.points}',
-                        style: const TextStyle(fontFamily: kDisplayFont, fontWeight: FontWeight.w700, fontSize: 24, height: 1),
+                        style: const TextStyle(
+                            fontFamily: kDisplayFont,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 24,
+                            height: 1),
                       ),
-                      const Text('PTS', style: TextStyle(fontFamily: kDisplayFont, fontWeight: FontWeight.w700, fontSize: 11, color: RunaColors.muted)),
+                      const Text('PTS',
+                          style: TextStyle(
+                              fontFamily: kDisplayFont,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 11,
+                              color: RunaColors.muted)),
                     ],
                   ),
                 ],
@@ -419,14 +482,16 @@ class ResultCard extends StatelessWidget {
 
 /// Seguimiento de la inscripción: etapas con check y barra de progreso.
 class StageTracker extends StatelessWidget {
-  const StageTracker({super.key, required this.registration, this.compact = false});
+  const StageTracker(
+      {super.key, required this.registration, this.compact = false});
 
   final Registration registration;
   final bool compact;
 
   @override
   Widget build(BuildContext context) {
-    final current = registration.stage.index;
+    final stages = registration.stages;
+    final current = registration.stageStep;
     final logs = {for (final log in registration.history) log.stage: log};
     if (compact) {
       return Column(
@@ -434,7 +499,7 @@ class StageTracker extends StatelessWidget {
         children: [
           Row(
             children: [
-              for (var i = 0; i < RegistrationStage.values.length; i++) ...[
+              for (var i = 0; i < stages.length; i++) ...[
                 if (i > 0) const SizedBox(width: 4),
                 Expanded(
                   child: Container(
@@ -450,12 +515,12 @@ class StageTracker extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            'PASO ${current + 1} DE ${RegistrationStage.values.length} · ${registration.stage.label.toUpperCase()}',
+            'PASO ${current + 1} DE ${stages.length} · ${registration.stage.label.toUpperCase()}',
             style: const TextStyle(
               fontFamily: kDisplayFont,
               fontWeight: FontWeight.w700,
               fontSize: 12.5,
-              letterSpacing: 0.8,
+              letterSpacing: -0.1,
               color: RunaColors.goldText,
             ),
           ),
@@ -464,13 +529,13 @@ class StageTracker extends StatelessWidget {
     }
     return Column(
       children: [
-        for (var i = 0; i < RegistrationStage.values.length; i++)
+        for (var i = 0; i < stages.length; i++)
           _StageRow(
-            stage: RegistrationStage.values[i],
+            stage: stages[i],
             done: i < current,
             active: i == current,
-            last: i == RegistrationStage.values.length - 1,
-            log: logs[RegistrationStage.values[i]],
+            last: i == stages.length - 1,
+            log: logs[stages[i]],
           ),
       ],
     );
@@ -478,7 +543,12 @@ class StageTracker extends StatelessWidget {
 }
 
 class _StageRow extends StatelessWidget {
-  const _StageRow({required this.stage, required this.done, required this.active, required this.last, this.log});
+  const _StageRow(
+      {required this.stage,
+      required this.done,
+      required this.active,
+      required this.last,
+      this.log});
 
   final RegistrationStage stage;
   final bool done;
@@ -502,17 +572,32 @@ class _StageRow extends StatelessWidget {
                   width: 30,
                   height: 30,
                   decoration: BoxDecoration(
-                    color: done ? RunaColors.gold : (active ? RunaColors.ink : RunaColors.card),
+                    color: done
+                        ? RunaColors.gold
+                        : (active ? RunaColors.ink : RunaColors.card),
                     shape: BoxShape.circle,
-                    border: Border.all(color: reached ? RunaColors.gold : RunaColors.lineStrong, width: 2),
+                    border: Border.all(
+                        color:
+                            reached ? RunaColors.gold : RunaColors.lineStrong,
+                        width: 2),
                     boxShadow: active
-                        ? [BoxShadow(color: RunaColors.gold.withOpacity(0.45), blurRadius: 12)]
+                        ? [
+                            BoxShadow(
+                                color: RunaColors.gold.withOpacity(0.45),
+                                blurRadius: 12)
+                          ]
                         : null,
                   ),
                   child: Icon(
-                    done ? CupertinoIcons.checkmark : (active ? CupertinoIcons.bolt_fill : CupertinoIcons.circle),
+                    done
+                        ? CupertinoIcons.checkmark
+                        : (active
+                            ? CupertinoIcons.bolt_fill
+                            : CupertinoIcons.circle),
                     size: done || active ? 17 : 10,
-                    color: done ? RunaColors.ink : (active ? RunaColors.gold : RunaColors.lineStrong),
+                    color: done
+                        ? RunaColors.ink
+                        : (active ? RunaColors.gold : RunaColors.lineStrong),
                   ),
                 ),
                 if (!last)
@@ -542,19 +627,24 @@ class _StageRow extends StatelessWidget {
                             fontFamily: kDisplayFont,
                             fontWeight: FontWeight.w700,
                             fontSize: 15.5,
-                            letterSpacing: 0.4,
-                            color: reached ? RunaColors.ink : RunaColors.faint,
+                            letterSpacing: -0.1,
+                            color: reached ? RunaColors.text : RunaColors.faint,
                           ),
                         ),
                       ),
                       if (log != null && log!.rawDate.isNotEmpty)
-                        Text(log!.rawDate, style: const TextStyle(fontSize: 11.5, color: RunaColors.faint)),
+                        Text(log!.rawDate,
+                            style: const TextStyle(
+                                fontSize: 11.5, color: RunaColors.faint)),
                     ],
                   ),
                   const SizedBox(height: 2),
                   Text(
                     log?.note.isNotEmpty == true ? log!.note : stage.hint,
-                    style: TextStyle(fontSize: 13, height: 1.35, color: reached ? RunaColors.muted : RunaColors.faint),
+                    style: TextStyle(
+                        fontSize: 13,
+                        height: 1.35,
+                        color: reached ? RunaColors.muted : RunaColors.faint),
                   ),
                 ],
               ),

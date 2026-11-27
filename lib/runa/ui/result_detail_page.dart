@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import '../app_state.dart';
 import '../models.dart';
 import '../theme.dart';
+import 'edition_links.dart';
+import 'photo_viewer_page.dart';
 import 'widgets.dart';
 
 class ResultDetailPage extends StatelessWidget {
@@ -52,12 +54,12 @@ class ResultDetailPage extends StatelessWidget {
                             fontFamily: kDisplayFont,
                             fontWeight: FontWeight.w700,
                             fontSize: 12.5,
-                            letterSpacing: 1.4,
+                            letterSpacing: 0.6,
                             color: RunaColors.gold,
                           ),
                         ),
                         Text(
-                          result.event.toUpperCase(),
+                          result.event,
                           style: const TextStyle(
                             fontFamily: kDisplayFont,
                             fontWeight: FontWeight.w700,
@@ -81,7 +83,7 @@ class ResultDetailPage extends StatelessWidget {
                 children: [
                   StatStrip(
                     items: [
-                      ('Escuadras', '${result.standings.length}'),
+                      ('Escuadras', '${result.totalSquads}'),
                       ('Partidas', result.matches > 0 ? '${result.matches}' : '—'),
                       ('Bajas', '${result.totalKills}'),
                     ],
@@ -102,6 +104,7 @@ class ResultDetailPage extends StatelessWidget {
                   const SizedBox(height: 24),
                   const SectionTitle(title: 'Tabla', accent: 'general'),
                   _StandingsTable(rows: result.standings, highlight: myTeam),
+                  EditionWebLinks(links: result.webLinks),
                 ],
               ),
             ),
@@ -122,18 +125,51 @@ class _Podium extends StatelessWidget {
     // Orden visual: 2.º · 1.º · 3.º
     final order = <int>[if (rows.length > 1) 1, 0, if (rows.length > 2) 2];
     const heights = [118.0, 88.0, 70.0];
+    // Banners de las escuadras del podio: al tocar un lugar se abren en grande (deslizar entre 1.º, 2.º y 3.º).
+    final banners = [
+      for (final row in rows)
+        if (row.banner.isNotEmpty) Photo(id: 'podio-${row.position}', asset: row.banner, caption: '${row.position}.º lugar · ${row.team}', albumId: 'podio'),
+    ];
+    void openBanner(Standing row) {
+      final index = banners.indexWhere((p) => p.id == 'podio-${row.position}');
+      if (index < 0) {
+        showRunaSnack(context, '${row.team} aún no tiene banner oficial.');
+        return;
+      }
+      pushPage(context, PhotoViewerPage(photos: banners, initialIndex: index));
+    }
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         for (final i in order)
           Expanded(
-            child: Padding(
+            child: GestureDetector(
+              key: ValueKey('podium-${i + 1}'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => openBanner(rows[i]),
+              child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Column(
                 children: [
+                  if (rows[i].banner.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: AspectRatio(
+                          aspectRatio: 16 / 9,
+                          child: Image(
+                            image: runaImageProvider(rows[i].banner, cacheWidth: 480),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const ColoredBox(color: RunaColors.ink),
+                          ),
+                        ),
+                      ),
+                    ),
                   if (i == 0) const Icon(CupertinoIcons.rosette, color: RunaColors.gold, size: 30),
                   Text(
-                    rows[i].team.toUpperCase(),
+                    rows[i].team,
                     textAlign: TextAlign.center,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -142,6 +178,7 @@ class _Podium extends StatelessWidget {
                       fontWeight: FontWeight.w700,
                       fontSize: i == 0 ? 15 : 13.5,
                       height: 1.05,
+                      color: i == 0 ? RunaColors.gold : RunaColors.text,
                     ),
                   ),
                   Text('${rows[i].points} pts', style: const TextStyle(fontSize: 12, color: RunaColors.muted)),
@@ -167,6 +204,7 @@ class _Podium extends StatelessWidget {
                 ],
               ),
             ),
+            ),
           ),
       ],
     );
@@ -185,7 +223,7 @@ class _StandingsTable extends StatelessWidget {
       fontFamily: kDisplayFont,
       fontWeight: FontWeight.w700,
       fontSize: 12.5,
-      letterSpacing: 0.8,
+      letterSpacing: -0.1,
       color: RunaColors.gold,
     );
     return ClipRRect(

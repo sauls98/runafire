@@ -1,15 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../runa_api.dart';
 import '../theme.dart';
 import 'widgets.dart';
 
-/// Mensajería con el equipo de soporte de Runa Fire.
-///
-/// API pendiente: los mensajes se guardan en el teléfono y una respuesta
-/// automática confirma la recepción.
+/// Mensajería con el equipo de soporte de Runa Fire: con sesión de Gmail los mensajes llegan a «Mensajes de la app»
+/// del panel y las respuestas de la organización aparecen aquí (se consulta cada pocos segundos mientras está abierta).
 class SupportPage extends StatefulWidget {
   const SupportPage({super.key});
 
@@ -20,9 +21,34 @@ class SupportPage extends StatefulWidget {
 class _SupportPageState extends State<SupportPage> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
+  Timer? _poll;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    _tick();
+  }
+
+  /// Consulta seguido al abrir y tras escribir; si no hay respuestas nuevas espera más (hasta 10 s).
+  int _idle = 0;
+  int _seen = -1;
+
+  void _tick() async {
+    final state = RunaScope.of(context);
+    await state.refreshSupport();
+    if (!mounted) return;
+    final count = state.account.chat.length;
+    _idle = count != _seen ? 0 : _idle + 1;
+    _seen = count;
+    _poll = Timer(Duration(seconds: _idle < 5 ? 2 : (_idle < 15 ? 4 : 10)), _tick);
+  }
 
   @override
   void dispose() {
+    _poll?.cancel();
     _input.dispose();
     _scroll.dispose();
     super.dispose();
@@ -35,7 +61,13 @@ class _SupportPageState extends State<SupportPage> {
     final state = RunaScope.of(context);
     final code = state.primaryRegistration?.code;
     final withCode = preset == null || code == null || code.isEmpty ? text : '$text (código $code)';
-    await state.sendSupport(withCode);
+    try {
+      await state.sendSupport(withCode);
+    } on RunaApiException catch (error) {
+      _input.text = text;
+      if (mounted) showRunaSnack(context, error.message, error: true);
+      return;
+    }
     _toBottom();
   }
 
@@ -56,7 +88,7 @@ class _SupportPageState extends State<SupportPage> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(faq.question.toUpperCase(), style: Theme.of(context).textTheme.titleLarge),
+              Text(faq.question, style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 10),
               Text(faq.answer, style: Theme.of(context).textTheme.bodyLarge),
               const SizedBox(height: 18),
@@ -108,7 +140,7 @@ class _SupportPageState extends State<SupportPage> {
           ],
         ),
         actions: [
-          if (messages.isNotEmpty)
+          if (messages.isNotEmpty && !state.supportConnected)
             PopupMenuButton<String>(
               onSelected: (_) => state.account.clearChat(),
               itemBuilder: (context) => const [PopupMenuItem(value: 'clear', child: Text('Borrar conversación'))],
@@ -240,7 +272,7 @@ class _Bubble extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
           decoration: BoxDecoration(
-            color: mine ? RunaColors.ink : RunaColors.card,
+            color: mine ? RunaColors.goldSoft : RunaColors.card,
             border: mine ? null : Border.all(color: RunaColors.line),
             borderRadius: BorderRadius.only(
               topLeft: const Radius.circular(18),

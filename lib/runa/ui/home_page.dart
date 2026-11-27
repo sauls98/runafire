@@ -7,9 +7,11 @@ import '../theme.dart';
 import 'app_shell.dart';
 import 'cards.dart';
 import 'event_detail_page.dart';
+import 'feed_pages.dart';
+import 'live_page.dart';
 import 'news_detail_page.dart';
 import 'photo_viewer_page.dart';
-import 'registration_form_page.dart';
+import 'squads_page.dart';
 import 'result_detail_page.dart';
 import 'widgets.dart';
 
@@ -64,6 +66,9 @@ class HomePage extends StatelessWidget {
                     const SizedBox(height: 16),
                     _RegistrationSummary(registration: registration),
                   ],
+                  const HomeLiveBanner(),
+                  const HomePromoCarousel(),
+                  const HomeSocialStrip(),
                   const SizedBox(height: 24),
                   if (next != null) ...[
                     const SectionTitle(title: 'Próximo', accent: 'evento'),
@@ -161,13 +166,14 @@ class _WelcomeHero extends StatelessWidget {
         color: RunaColors.soft,
         image: DecorationImage(
           image: AssetImage('assaets/runa/web/runa-header-m.jpg'),
+          colorFilter: ColorFilter.mode(Color(0x99000000), BlendMode.darken),
           fit: BoxFit.cover,
         ),
       ),
       child: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xf5fbf9f4), Color(0xb8fbf9f4), Color(0x22fbf9f4)],
+            colors: [Color(0xf50a0907), Color(0xc00a0907), Color(0x660a0907)],
             stops: [0, 0.6, 1],
           ),
         ),
@@ -183,24 +189,25 @@ class _WelcomeHero extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        (name.isEmpty ? brand.welcome : 'Hola, $name').toUpperCase(),
+                        (name.isEmpty ? brand.welcome : 'Hola, $name'),
                         style: const TextStyle(
                           fontFamily: kDisplayFont,
                           fontWeight: FontWeight.w700,
                           fontSize: 13,
-                          letterSpacing: 1.8,
+                          letterSpacing: 0.6,
                           color: RunaColors.goldText,
                         ),
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        brand.tagline.toUpperCase(),
+                        brand.tagline,
                         style: const TextStyle(
                           fontFamily: kDisplayFont,
-                          fontWeight: FontWeight.w700,
-                          fontSize: 28,
-                          height: 1,
-                          color: RunaColors.ink,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 30,
+                          height: 1.05,
+                          letterSpacing: -1.1,
+                          color: RunaColors.text,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -288,11 +295,11 @@ class _RegistrationSummary extends StatelessWidget {
                         fontFamily: kDisplayFont,
                         fontWeight: FontWeight.w700,
                         fontSize: 11.5,
-                        letterSpacing: 1.6,
+                        letterSpacing: 0.6,
                         color: RunaColors.goldText,
                       ),
                     ),
-                    Text(registration.team.toUpperCase(), style: Theme.of(context).textTheme.titleMedium),
+                    Text(registration.team, style: Theme.of(context).textTheme.titleMedium),
                     Text(registration.eventName, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
                   ],
                 ),
@@ -347,7 +354,7 @@ class _NextEventCard extends StatelessWidget {
                   right: 16,
                   bottom: 6,
                   child: Text(
-                    event.name.toUpperCase(),
+                    event.name,
                     maxLines: 2,
                     style: const TextStyle(
                       fontFamily: kDisplayFont,
@@ -380,7 +387,7 @@ class _NextEventCard extends StatelessWidget {
                     label: 'Inscribir mi escuadra',
                     icon: CupertinoIcons.person_crop_circle_badge_checkmark,
                     expand: true,
-                    onPressed: () => pushPage(context, RegistrationFormPage(event: event)),
+                    onPressed: () => openSquadRegistration(context),
                   ),
                 ],
               ],
@@ -432,7 +439,7 @@ class _QuickGrid extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        title.toUpperCase(),
+                        title,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontFamily: kDisplayFont, fontWeight: FontWeight.w700, fontSize: 14.5, height: 1.1),

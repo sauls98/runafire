@@ -1,28 +1,40 @@
+# Compila la app de iPhone en Codemagic (Mac en la nube) y la sube a TestFlight / App Store Connect.
+# Requisitos en Codemagic → Team settings → Integrations → «Developer Portal / App Store Connect»:
+#   una clave API llamada exactamente «runa-fire-app-store-connect» (Issuer ID + Key ID + archivo .p8).
 workflows:
   runa-fire-ios:
     name: Runa Fire iOS
     max_build_duration: 60
     instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: runa-fire-app-store-connect
     environment:
-      flutter: stable
+      # Misma versión de Flutter con la que se compila y prueba la app de Android.
+      flutter: 3.22.3
       xcode: latest
       cocoapods: default
       ios_signing:
         distribution_type: app_store
-        bundle_identifier: com.example.sportflix
-      vars:
-        APP_STORE_CONNECT_ISSUER_ID: $APP_STORE_CONNECT_ISSUER_ID
-        APP_STORE_CONNECT_KEY_IDENTIFIER: $APP_STORE_CONNECT_KEY_IDENTIFIER
-        APP_STORE_CONNECT_PRIVATE_KEY: $APP_STORE_CONNECT_PRIVATE_KEY
-    integrations:
-      app_store_connect: runa-fire-app-store-connect
+        bundle_identifier: com.runafire.app
+    triggering:
+      events:
+        - tag
+      tag_patterns:
+        - pattern: 'ios-*'
     scripts:
-      - name: Resolve Flutter packages
+      - name: Paquetes de Flutter
         script: flutter pub get
-      - name: Set up iOS signing
+      - name: Pods de iOS
+        script: cd ios && pod install --repo-update
+      - name: Firma de iOS
         script: xcode-project use-profiles
-      - name: Build signed iOS IPA
-        script: flutter build ipa --release --export-options-plist=/Users/builder/export_options.plist
+      - name: Compilar IPA firmado
+        script: |
+          # El número de compilación debe crecer en cada subida a App Store Connect.
+          LATEST=$(app-store-connect get-latest-app-store-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
+          flutter build ipa --release \
+            --build-number=$((LATEST + 1)) \
+            --export-options-plist=/Users/builder/export_options.plist
     artifacts:
       - build/ios/ipa/*.ipa
       - /tmp/xcodebuild_logs/*.log

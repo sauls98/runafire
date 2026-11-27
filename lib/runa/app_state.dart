@@ -1,14 +1,20 @@
 import 'dart:async';
+import 'dart:io' show Platform;
+import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'account_store.dart';
+import 'app_version.dart';
 import 'content_repository.dart';
 import 'favorites_store.dart';
 import 'google_auth.dart';
 import 'models.dart';
+import 'push_service.dart';
 import 'reminders.dart';
+import 'runa_api.dart';
 
 export 'account_store.dart' show AccountSession, PlayerProfile;
 
@@ -20,16 +26,34 @@ class ReminderOutcome {
 }
 
 /// Pestañas principales de la app.
-enum RunaTab { home, events, registration, results, community }
+/// Destinos de la app. Se agrupan en 5 módulos en la barra inferior:
+/// Inicio · Competir (eventos, inscripción, resultados) · RUNA MATCH · Comunidad (noticias, amigos) · Perfil.
+enum RunaTab { home, events, registration, room, results, match, feed, challenges, friends, community, profile }
 
-class AppState extends ChangeNotifier {
+enum RunaModule { home, compete, match, community, profile }
+
+extension RunaTabModule on RunaTab {
+  RunaModule get module => switch (this) {
+        RunaTab.home => RunaModule.home,
+        RunaTab.events || RunaTab.registration || RunaTab.room || RunaTab.results => RunaModule.compete,
+        RunaTab.match => RunaModule.match,
+        RunaTab.feed || RunaTab.challenges || RunaTab.friends || RunaTab.community => RunaModule.community,
+        RunaTab.profile => RunaModule.profile,
+      };
+}
+
+class AppState extends ChangeNotifier with WidgetsBindingObserver {
   AppState({
     ContentRepository? repository,
     FavoritesStore? favorites,
     ReminderService? reminders,
     AccountStore? account,
     GoogleAuthService? google,
+    RunaApi? api,
+    bool? autoSync,
   })  : google = google ?? GoogleAuthService(),
+        api = api ?? RunaApi(),
+        autoSync = autoSync ?? !_runningTests,
         repository = repository ?? ContentRepository(),
         favorites = favorites ?? FavoritesStore(),
         reminders = reminders ?? ReminderService(),
@@ -50,12 +74,222 @@ class AppState extends ChangeNotifier {
   final ReminderService reminders;
   final AccountStore account;
   final GoogleAuthService google;
+  final RunaApi api;
 
-  /// Cierra la sesión local y la de Google.
+  /// Notificaciones push (inactivas hasta configurar Firebase en firebase_config.dart).
+  late final PushService push = PushService(api);
+
+  /// Sincronización automática con el servidor (apagada en las pruebas).
+  final bool autoSync;
+
+  static bool get _runningTests => !kIsWeb && Platform.environment.containsKey('FLUTTER_TEST');
+
+  /// Cierra la sesión local, la del servidor y la de Google.
   Future<void> signOut() async {
+    playerPhoto = null;
+    playerPhotoPath = null;
+    missingRegistrationData = const [];
+    activity = const ActivitySummary();
     tab.value = RunaTab.home;
+    final token = account.session?.apiToken ?? '';
+    if (token.isNotEmpty) await push.unregister(token);
+    if (token.isNotEmpty) unawaited(api.logout(token));
     await google.signOut();
     await account.signOut();
+  }
+
+  // --- Sincronización casi en tiempo real ----------------------------------
+
+  Timer? _syncTimer;
+
+  /// El servidor exige una versión más nueva de la app (se muestra «Actualiza la app»).
+  bool updateRequired = false;
+  String updateUrl = '';
+  String? _syncVersion;
+  Duration _pollEvery = const Duration(seconds: 30);
+  bool _foreground = true;
+  bool _syncing = false;
+
+  /// Consulta /estado (pocos bytes) y solo descarga el contenido o la cuenta
+  /// cuando el servidor anuncia una versión nueva.
+  Future<void> syncNow() async {
+    if (!api.enabled || _syncing) return;
+    _syncing = true;
+    try {
+      final status = await api.status();
+      final mustUpdate = isOlderVersion(kAppVersion, status.minAppVersion);
+      if (mustUpdate != updateRequired) {
+        updateRequired = mustUpdate;
+        updateUrl = status.appUrl;
+        notifyListeners();
+      }
+      if (status.pollEvery != _pollEvery) {
+        _pollEvery = status.pollEvery;
+        _scheduleSync();
+      }
+      final changed = _syncVersion != null && _syncVersion != status.version;
+      final firstSync = _syncVersion == null;
+      _syncVersion = status.version;
+      if (changed || (firstSync && _origin != ContentOrigin.remote)) {
+        await refresh(force: true);
+      }
+      if (changed || firstSync) await refreshAccount();
+    } catch (_) {
+      // Sin conexión: se reintenta en el siguiente ciclo con lo guardado en el teléfono.
+    } finally {
+      _syncing = false;
+    }
+  }
+
+  void _scheduleSync() {
+    _syncTimer?.cancel();
+    _activityTimer?.cancel();
+    if (!autoSync || !api.enabled || !_foreground) return;
+    _syncTimer = Timer.periodic(_pollEvery, (_) => syncNow());
+    // Solicitudes de amistad, mensajes y avisos: cada 20 s con la app abierta (insignias del dock).
+    _activityTimer = Timer.periodic(const Duration(seconds: 20), (_) => refreshActivity());
+    unawaited(refreshActivity());
+  }
+
+  // --- Mini red social: actividad (solicitudes, mensajes y avisos) -----------------
+
+  Timer? _activityTimer;
+  bool _loadingActivity = false;
+
+  /// Lo último que trajo /yo/notificaciones (vacío sin sesión).
+  ActivitySummary activity = const ActivitySummary();
+
+  Future<void> refreshActivity() async {
+    final token = account.session?.apiToken ?? '';
+    if (token.isEmpty || _loadingActivity) return;
+    _loadingActivity = true;
+    try {
+      final next = await api.activity(token);
+      final changed = next.unread != activity.unread || next.unreadMessages != activity.unreadMessages || next.requests != activity.requests || next.items.length != activity.items.length;
+      activity = next;
+      if (changed) notifyListeners();
+    } catch (_) {
+      // Sin conexión: se reintenta en la siguiente vuelta.
+    } finally {
+      _loadingActivity = false;
+    }
+  }
+
+  Future<void> markActivityRead() async {
+    final token = account.session?.apiToken ?? '';
+    if (token.isEmpty || activity.unread == 0) return;
+    try {
+      await api.markActivityRead(token);
+    } catch (_) {}
+    await refreshActivity();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (_foreground) {
+      _scheduleSync();
+      unawaited(syncNow());
+    } else {
+      _syncTimer?.cancel();
+      _activityTimer?.cancel();
+    }
+  }
+
+  // --- Cuenta en el servidor ------------------------------------------------
+
+  String? accountError;
+
+  /// Ruta versionada de la foto del jugador en el servidor (`/yo/foto?v=…`); null si no tiene.
+  String? playerPhotoPath;
+
+  /// Foto del jugador descargada (se vuelve a pedir solo cuando cambia su versión).
+  Uint8List? playerPhoto;
+
+  /// Lo que le falta al jugador para poder inscribirse (id_juego, cedula, foto…).
+  List<String> missingRegistrationData = const [];
+
+  bool get hasPlayerPhoto => playerPhotoPath != null;
+
+  Future<void> _applyServerPlayer(Map<String, Object?> player, String token) async {
+    final personal = player['datos_personales'];
+    missingRegistrationData = personal is Map && personal['faltan'] is List
+        ? [for (final item in personal['faltan'] as List) item.toString()]
+        : const [];
+    final path = player['foto_jugador'] is String ? player['foto_jugador'] as String : null;
+    if (path != playerPhotoPath || (path != null && playerPhoto == null)) {
+      playerPhotoPath = path;
+      playerPhoto = path == null ? null : await api.playerPhoto(token);
+    }
+    notifyListeners();
+  }
+
+  /// Sube la foto del jugador al servidor y la muestra de inmediato.
+  Future<void> uploadPlayerPhoto(Uint8List bytes, {String filename = 'foto.jpg'}) async {
+    final token = account.session?.apiToken ?? '';
+    if (token.isEmpty) throw const RunaApiException('Ingresa con tu cuenta de Gmail para subir tu foto.');
+    final player = await api.uploadPlayerPhoto(token, bytes, filename: filename);
+    playerPhoto = bytes;
+    playerPhotoPath = player['foto_jugador'] is String ? player['foto_jugador'] as String : playerPhotoPath;
+    final personal = player['datos_personales'];
+    if (personal is Map && personal['faltan'] is List) {
+      missingRegistrationData = [for (final item in personal['faltan'] as List) item.toString()];
+    }
+    notifyListeners();
+  }
+
+  /// Envía el comprobante de pago de una inscripción y actualiza su estado.
+  Future<void> uploadPaymentVoucher(String code, Uint8List bytes, {String filename = 'comprobante.jpg', String? reference}) async {
+    final token = account.session?.apiToken ?? '';
+    if (token.isEmpty) throw const RunaApiException('Ingresa con tu cuenta de Gmail para enviar el comprobante.');
+    await api.uploadPaymentVoucher(token, code, bytes, filename: filename, reference: reference);
+    await refreshAccount();
+  }
+
+  /// Trae del servidor el perfil y las inscripciones vinculadas del jugador.
+  Future<void> refreshAccount() async {
+    final token = account.session?.apiToken ?? '';
+    if (token.isEmpty) return;
+    try {
+      final data = await api.me(token);
+      await account.setRemoteRegistrations(RunaApi.registrationsFrom(data['inscripciones']));
+      final player = data['jugador'];
+      if (player is Map) {
+        await account.mergeServerProfile(player.cast<String, Object?>());
+        await _applyServerPlayer(player.cast<String, Object?>(), token);
+      }
+      accountError = null;
+    } on RunaApiException catch (error) {
+      if (error.unauthorized) {
+        // Token vencido o anulado: se vuelve a pedir el ingreso.
+        await account.signOut();
+      }
+      accountError = error.message;
+      notifyListeners();
+    }
+  }
+
+  /// Guarda el perfil de juego en el teléfono y, con sesión conectada, en el servidor.
+  Future<String?> saveProfile(PlayerProfile profile) async {
+    await account.saveProfile(profile);
+    final token = account.session?.apiToken ?? '';
+    if (token.isEmpty) return null;
+    final saved = account.profile;
+    try {
+      await api.updateProfile(token, gameId: saved?.gameId, nickname: saved?.nickname, canton: saved?.canton, phone: saved?.phone);
+      return null;
+    } on RunaApiException catch (error) {
+      return error.message;
+    }
+  }
+
+  /// Vincula las escuadras donde el jugador es capitán (ID de Free Fire + cédula, igual que el bot).
+  Future<int> linkCaptain({required String gameId, required String cedula}) async {
+    final token = account.session?.apiToken ?? '';
+    if (token.isEmpty) throw const RunaApiException('Ingresa con tu cuenta de Gmail para vincular tus escuadras.');
+    final linked = await api.linkCaptain(token, gameId: gameId, cedula: cedula);
+    await refreshAccount();
+    return linked.length;
   }
 
   /// Borra los datos de la cuenta guardados en el teléfono y cierra sesión.
@@ -68,6 +302,19 @@ class AppState extends ChangeNotifier {
   /// Pestaña visible. Vive aquí (encima del `Navigator`) para que cualquier
   /// página, incluso las abiertas encima, pueda cambiarla.
   final ValueNotifier<RunaTab> tab = ValueNotifier(RunaTab.home);
+
+  static const _reduceMotionKey = 'runa.reduce_motion';
+
+  /// Preferencia del jugador: menos animaciones (además de la opción del sistema).
+  bool reduceMotion = false;
+
+  Future<void> setReduceMotion(bool value) async {
+    reduceMotion = value;
+    notifyListeners();
+    try {
+      await (await SharedPreferences.getInstance()).setBool(_reduceMotionKey, value);
+    } catch (_) {}
+  }
 
   Content? _content;
   ContentOrigin? _origin;
@@ -96,7 +343,17 @@ class AppState extends ChangeNotifier {
 
     await favorites.load();
     await account.load();
+    try {
+      reduceMotion = (await SharedPreferences.getInstance()).getBool(_reduceMotionKey) ?? false;
+    } catch (_) {}
     await _loadReminderIds();
+    if (autoSync) unawaited(push.start(account));
+    if (autoSync) {
+      WidgetsBinding.instance.addObserver(this);
+      _scheduleSync();
+      // Primera comprobación sin bloquear el arranque (usa la caché mientras tanto).
+      Future<void>.delayed(const Duration(seconds: 2), syncNow);
+    }
 
     final cached = await repository.readCache();
     if (cached != null && !cached.content.isEmpty) {
@@ -166,12 +423,13 @@ class AppState extends ChangeNotifier {
 
   bool get signedIn => account.signedIn;
 
-  /// Inscripciones visibles: las creadas en este teléfono y, con sesión, la
-  /// de la cuenta (hoy la de demostración del JSON).
+  /// Inscripciones visibles: las creadas en este teléfono y las de la cuenta.
+  /// Con sesión iniciada son las vinculadas a la cuenta en la API.
   List<Registration> get registrations {
     final items = <Registration>[...account.localRegistrations];
-    final demo = _content?.demoRegistration;
-    if (account.signedIn && demo != null) items.add(demo);
+    final session = account.session;
+    if (session == null) return items;
+    if (session.connected) items.addAll(account.remoteRegistrations);
     return items;
   }
 
@@ -192,7 +450,8 @@ class AppState extends ChangeNotifier {
         .toList(growable: false);
   }
 
-  int get unreadNotices => notices.where((n) => !account.isNoticeRead(n.id)).length;
+  /// Avisos sin leer del contenido + actividad social (solicitudes, mensajes, soporte).
+  int get unreadNotices => notices.where((n) => !account.isNoticeRead(n.id)).length + activity.unread;
 
   AppNotice? get highlightedNotice {
     for (final notice in notices) {
@@ -207,16 +466,43 @@ class AppState extends ChangeNotifier {
 
   /// Envía un mensaje a soporte y agenda la respuesta automática mientras la
   /// mensajería real (API) está pendiente.
+  /// El chat de soporte llega a la organización («Mensajes de la app» en el panel) cuando hay sesión de Gmail.
+  bool get supportConnected => (account.session?.apiToken ?? '').isNotEmpty;
+
   Future<void> sendSupport(String text) async {
-    await account.sendSupportMessage(text);
+    final clean = text.trim();
+    if (clean.isEmpty) return;
+    final token = account.session?.apiToken ?? '';
+    if (token.isNotEmpty) {
+      await api.sendSupportMessage(token, clean);
+      await refreshSupport();
+      return;
+    }
+    await account.sendSupportMessage(clean);
     _replyTimer?.cancel();
     _replyTimer = Timer(const Duration(milliseconds: 1400), () {
-      final hours = _content?.brand.supportHours ?? '';
-      account.addSupportReply(
-        'Recibimos tu mensaje. Un organizador de Runa Fire te responderá por este chat'
-        '${hours.isEmpty ? '' : ' ($hours)'}. Si es sobre tu inscripción, incluye tu código.',
-      );
+      account.addSupportReply('Para que la organización te responda por este chat, ingresa con tu cuenta de Gmail en tu perfil.');
     });
+  }
+
+  /// Trae la conversación del servidor (se llama al abrir Soporte y cada pocos segundos mientras está abierto).
+  bool _refreshingSupport = false;
+
+  Future<void> refreshSupport() async {
+    final token = account.session?.apiToken ?? '';
+    if (token.isEmpty || _refreshingSupport) return;
+    _refreshingSupport = true;
+    try {
+      final messages = await api.supportMessages(token);
+      final current = account.chat;
+      final same = messages.length == current.length &&
+          (messages.isEmpty || (messages.last.text == current.last.text && messages.last.fromUser == current.last.fromUser));
+      if (!same) await account.replaceChat(messages);
+    } on RunaApiException {
+      // Sin conexión: se mantiene la última copia guardada.
+    } finally {
+      _refreshingSupport = false;
+    }
   }
 
   // --- Favoritos -----------------------------------------------------------
@@ -324,6 +610,11 @@ class AppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    push.dispose();
+    _syncTimer?.cancel();
+    _activityTimer?.cancel();
+    if (autoSync) WidgetsBinding.instance.removeObserver(this);
+    api.dispose();
     _replyTimer?.cancel();
     tab.dispose();
     favorites.removeListener(_onFavoritesChanged);

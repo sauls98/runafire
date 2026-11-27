@@ -7,7 +7,8 @@ import '../theme.dart';
 import 'app_shell.dart';
 import 'cards.dart';
 import 'event_detail_page.dart';
-import 'registration_form_page.dart';
+import 'squads_page.dart';
+import 'modules.dart';
 import 'widgets.dart';
 
 /// Próximos eventos e inscripciones activas.
@@ -39,7 +40,8 @@ class _EventsPageState extends State<EventsPage> {
       backgroundColor: Colors.transparent,
       extendBodyBehindAppBar: true,
       appBar: RunaTopBar(
-        title: 'Eventos',
+        title: 'Competir',
+        bottom: const CompeteSections(),
         onNotifications: () => openNotifications(context),
         onSupport: () => openSupport(context),
       ),
@@ -98,7 +100,7 @@ class _EventsPageState extends State<EventsPage> {
                             event: event,
                             onTap: () => pushPage(context, EventDetailPage(event: event)),
                             onRegister: event.registrationOpen
-                                ? () => pushPage(context, RegistrationFormPage(event: event))
+                                ? () => openSquadRegistration(context)
                                 : null,
                           ),
                   );

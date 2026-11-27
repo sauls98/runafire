@@ -6,6 +6,7 @@ import '../models.dart';
 import '../theme.dart';
 import 'app_shell.dart';
 import 'cards.dart';
+import 'friends_page.dart';
 import 'widgets.dart';
 
 /// Centro de notificaciones: claves de sala, validación, horarios,
@@ -47,16 +48,29 @@ class NotificationsPage extends StatelessWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('NOTIFICACIONES'),
+        toolbarHeight: 64,
+        titleSpacing: 18,
+        title: const Text('NOTIFICACIONES', maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           if (unread > 0)
-            TextButton(
-              onPressed: state.markAllNoticesRead,
-              child: const Text('MARCAR LEÍDAS'),
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: Center(
+                child: Tooltip(
+                  message: 'Marcar todas como leídas',
+                  child: IconButton.filledTonal(
+                    onPressed: () {
+                      state.markAllNoticesRead();
+                      state.markActivityRead();
+                    },
+                    icon: const Icon(CupertinoIcons.checkmark_circle),
+                  ),
+                ),
+              ),
             ),
         ],
       ),
-      body: notices.isEmpty
+      body: notices.isEmpty && state.activity.items.isEmpty
           ? const PageBody(
               padding: EdgeInsets.all(18),
               child: EmptyState(
@@ -67,9 +81,60 @@ class NotificationsPage extends StatelessWidget {
             )
           : ListView.separated(
               padding: const EdgeInsets.fromLTRB(0, 8, 0, 28),
-              itemCount: notices.length + (state.signedIn ? 0 : 1),
+              itemCount: state.activity.items.length + notices.length + (state.signedIn ? 0 : 1),
               separatorBuilder: (_, __) => const SizedBox(height: 8),
-              itemBuilder: (context, index) {
+              itemBuilder: (context, position) {
+                // Primero la actividad social (amigos, mensajes, soporte), luego los avisos del torneo.
+                final activity = state.activity.items;
+                if (position < activity.length) {
+                  final item = activity[position];
+                  final icon = switch (item.type) {
+                    'friend_request' => CupertinoIcons.person_badge_plus_fill,
+                    'friend_accepted' => CupertinoIcons.person_2_fill,
+                    'message' => CupertinoIcons.chat_bubble_2_fill,
+                    _ => CupertinoIcons.chat_bubble_text_fill,
+                  };
+                  return PageBody(
+                    child: Panel(
+                      key: ValueKey('activity-${item.id}'),
+                      accent: false,
+                      padding: const EdgeInsets.all(14),
+                      color: item.read ? RunaColors.card : RunaColors.warnSoft,
+                      borderColor: item.read ? RunaColors.line : RunaColors.gold.withOpacity(0.5),
+                      onTap: () {
+                        state.markActivityRead();
+                        if (item.type == 'support') {
+                          openSupport(context);
+                        } else if (item.type == 'room') {
+                          ShellScope.go(context, RunaTab.room);
+                        } else if (item.type == 'reto') {
+                          ShellScope.go(context, RunaTab.challenges);
+                        } else if (item.playerId > 0) {
+                          pushPage(context, PlayerProfilePage(playerId: item.playerId));
+                        } else {
+                          ShellScope.go(context, RunaTab.friends);
+                        }
+                      },
+                      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        AppIcon(icon: icon, size: 42, tint: RunaColors.gold),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(item.title, style: Theme.of(context).textTheme.titleSmall),
+                            if (item.text.isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(item.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, height: 1.4, color: RunaColors.muted)),
+                              ),
+                          ]),
+                        ),
+                        if (!item.read)
+                          Container(width: 9, height: 9, decoration: const BoxDecoration(color: RunaColors.danger, shape: BoxShape.circle)),
+                      ]),
+                    ),
+                  );
+                }
+                final index = position - activity.length;
                 if (index == notices.length) {
                   return const PageBody(
                     padding: EdgeInsets.fromLTRB(18, 8, 18, 0),
@@ -116,7 +181,7 @@ class NotificationsPage extends StatelessWidget {
                                 children: [
                                   Expanded(
                                     child: Text(
-                                      notice.title.toUpperCase(),
+                                      notice.title,
                                       style: Theme.of(context).textTheme.titleSmall,
                                     ),
                                   ),

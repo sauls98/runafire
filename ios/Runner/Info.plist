@@ -2,6 +2,29 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>GIDClientID</key>
+	<string>39633429868-djbcr3h9vj9cmvslr4geeaejhhi18m9j.apps.googleusercontent.com</string>
+	<key>GIDServerClientID</key>
+	<string>39633429868-lvf68a1a48oragcq734ha544eic41m3h.apps.googleusercontent.com</string>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.39633429868-djbcr3h9vj9cmvslr4geeaejhhi18m9j</string>
+			</array>
+		</dict>
+	</array>
+		<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Runa Fire usa tu ubicación solo al inscribir tu escuadra, para confirmar el cantón que representas.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Runa Fire usa el micrófono solo mientras grabas una nota de voz para un amigo.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Runa Fire usa la cámara para tu foto de jugador y para fotografiar el comprobante de pago de tu inscripción.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Runa Fire abre tus fotos para elegir tu foto de jugador o la captura del comprobante de pago.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
@@ -44,6 +67,12 @@
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<true/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>remote-notification</string>
+	</array>
+	<key>FirebaseAppDelegateProxyEnabled</key>
 	<true/>
 </dict>
 </plist>

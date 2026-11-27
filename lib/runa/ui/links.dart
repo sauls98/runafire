@@ -3,6 +3,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import '../dates.dart';
 import '../models.dart';
+import '../runa_api.dart';
 
 Future<bool> _open(Uri uri) async {
   try {
@@ -13,6 +14,23 @@ Future<bool> _open(Uri uri) async {
     // Se informa al llamador para que muestre un aviso.
   }
   return false;
+}
+
+/// Abre la descarga de una foto de la galería en el navegador / gestor de descargas del teléfono.
+Future<bool> openPhotoDownload(String url) async {
+  final uri = Uri.tryParse(url);
+  if (uri == null || !uri.hasScheme) return false;
+  try {
+    return await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Abre una página del portal web (reglamento, términos…) en el navegador.
+Future<bool> openPortalPage(String path) {
+  final base = RunaApiConfig.baseUrl.replaceFirst(RegExp(r'/api/app/v1/?$'), '');
+  return openPhotoDownload('$base$path');
 }
 
 String _gcalDate(DateTime date) {

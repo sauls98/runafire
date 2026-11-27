@@ -6,6 +6,7 @@ import '../theme.dart';
 import 'app_shell.dart';
 import 'cards.dart';
 import 'result_detail_page.dart';
+import 'modules.dart';
 import 'widgets.dart';
 
 /// Resultados de los últimos eventos.
@@ -21,7 +22,8 @@ class ResultsPage extends StatelessWidget {
       backgroundColor: Colors.transparent,
       extendBodyBehindAppBar: true,
       appBar: RunaTopBar(
-        title: 'Resultados',
+        title: 'Competir',
+        bottom: const CompeteSections(),
         onNotifications: () => openNotifications(context),
         onSupport: () => openSupport(context),
       ),

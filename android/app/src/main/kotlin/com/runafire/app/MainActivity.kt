@@ -1,4 +1,4 @@
-package com.example.sportflix
+package com.runafire.app
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel

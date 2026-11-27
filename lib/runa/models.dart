@@ -2,9 +2,15 @@ import 'dart:convert';
 
 import 'dates.dart';
 
+/// Caracteres de relleno que los jugadores usan en sus apodos de Free Fire y que muchas fuentes muestran como ▯.
+final _fillers = RegExp('[\u3164\u115F\u1160\uFFA0\u2800\u200B\u200C\u200D\u2060\uFEFF]');
+
+/// Texto listo para mostrar: sin rellenos invisibles ni espacios de más.
+String cleanDisplayText(String value) => value.replaceAll(_fillers, ' ').replaceAll(RegExp(r'\s{2,}'), ' ').trim();
+
 String _text(Object? value) {
   if (value == null) return '';
-  if (value is String) return value.trim();
+  if (value is String) return cleanDisplayText(value);
   if (value is num || value is bool) return value.toString();
   return '';
 }
@@ -104,6 +110,20 @@ class Session {
   }
 }
 
+/// Página de la edición en la web (cronograma, partidas, clasificación, ganadores…).
+class WebLink {
+  const WebLink({required this.title, required this.url});
+
+  final String title;
+  final String url;
+
+  static List<WebLink> parseList(Object? raw) => [
+        for (final item in _list(raw))
+          if (item is Map && _text(item['titulo']).isNotEmpty && _text(item['enlace']).isNotEmpty)
+            WebLink(title: _text(item['titulo']), url: _text(item['enlace'])),
+      ];
+}
+
 class EventItem {
   const EventItem({
     required this.id,
@@ -126,7 +146,11 @@ class EventItem {
     this.prize = '',
     this.fee = '',
     this.rules = const [],
+    this.webLinks = const [],
   });
+
+  /// Páginas de la edición en la web (cronograma, partidas, clasificación…).
+  final List<WebLink> webLinks;
 
   final String id;
   final String name;
@@ -259,6 +283,7 @@ class EventItem {
       prize: _text(raw['premio'] ?? raw['prize']),
       fee: _text(raw['costo'] ?? raw['fee']),
       rules: _strings(raw['reglas'] ?? raw['rules']),
+      webLinks: WebLink.parseList(raw['secciones']),
     );
   }
 }
@@ -269,12 +294,27 @@ class Photo {
     required this.asset,
     required this.caption,
     required this.albumId,
-  });
+    String? thumb,
+    this.download = '',
+    this.ref = 0,
+  }) : _thumb = thumb;
 
   final String id;
+
+  /// Id de la foto en el servidor (para reaccionar); 0 en fotos sin reacciones (banners, assets).
+  final int ref;
+
+  /// Imagen completa: asset incluido o URL del servidor.
   final String asset;
   final String caption;
   final String albumId;
+  final String? _thumb;
+
+  /// Descarga individual en alta calidad (JPG) que entrega el servidor; vacío en fotos incluidas en la app.
+  final String download;
+
+  /// Miniatura para grillas (la API entrega una WebP de 640 px); si no hay, la imagen completa.
+  String get thumb => (_thumb ?? '').isEmpty ? asset : _thumb!;
 
   static Photo? tryParse(Object? raw, String albumId, Set<String> usedIds, int index) {
     if (raw is String) {
@@ -303,6 +343,9 @@ class Photo {
       asset: asset,
       caption: caption,
       albumId: albumId,
+      thumb: _text(raw['miniatura'] ?? raw['thumb']),
+      download: _text(raw['descarga']),
+      ref: _int(raw['ref']) ?? 0,
     );
   }
 }
@@ -378,7 +421,7 @@ class Brand {
     this.welcome = 'Bienvenidos a Runa Fire',
     this.tagline = 'Organizadores de eventos e-sport',
     this.origin = 'Nacido orgullosamente en la Amazonía',
-    this.region = 'Napo · Amazonía ecuatoriana',
+    this.region = 'Amazonía ecuatoriana',
     this.community = const [],
     this.supportHours = '',
   });
@@ -470,6 +513,7 @@ class Standing {
     required this.kills,
     required this.points,
     this.canton = '',
+    this.banner = '',
   });
 
   final int position;
@@ -477,6 +521,9 @@ class Standing {
   final int kills;
   final int points;
   final String canton;
+
+  /// Banner (póster) oficial de la escuadra; se abre en grande al tocar su lugar del podio.
+  final String banner;
 
   static Standing? tryParse(Object? raw, int index) {
     if (raw is! Map) return null;
@@ -488,6 +535,7 @@ class Standing {
       kills: _int(raw['kills'] ?? raw['bajas']) ?? 0,
       points: _int(raw['puntos'] ?? raw['points']) ?? 0,
       canton: _text(raw['canton'] ?? raw['origen']),
+      banner: _text(raw['banner']),
     );
   }
 }
@@ -503,7 +551,13 @@ class ResultItem {
     required this.mvp,
     required this.standings,
     this.matches = 0,
+    this.squadCount,
+    this.killCount,
+    this.webLinks = const [],
   });
+
+  /// Páginas de la edición en la web: cronograma, partidas, clasificación, ganadores…
+  final List<WebLink> webLinks;
 
   final String id;
   final String event;
@@ -519,7 +573,13 @@ class ResultItem {
 
   String get dateLabel => date != null ? formatLongDate(date!) : rawDate;
 
-  int get totalKills => standings.fold(0, (sum, row) => sum + row.kills);
+  /// Escuadras y bajas de toda la edición (las envía el servidor); si no, lo que muestra el podio.
+  final int? squadCount;
+  final int? killCount;
+
+  int get totalKills => killCount ?? standings.fold(0, (sum, row) => sum + row.kills);
+
+  int get totalSquads => squadCount ?? standings.length;
 
   static ResultItem? tryParse(Object? raw, Set<String> usedIds) {
     if (raw is! Map) return null;
@@ -542,7 +602,10 @@ class ResultItem {
       summary: _text(raw['resumen'] ?? raw['summary']),
       mvp: _text(raw['mvp']),
       matches: _int(raw['partidas']) ?? 0,
+      squadCount: _int(raw['escuadras']),
+      killCount: _int(raw['bajas']),
       standings: List.unmodifiable(standings),
+      webLinks: WebLink.parseList(raw['secciones']),
     );
   }
 }
@@ -636,6 +699,7 @@ class AppNotice {
 /// Etapas por las que pasa una inscripción, en orden.
 enum RegistrationStage {
   submitted('enviada', 'Enviada', 'Recibimos los datos de tu escuadra.'),
+  payment('pago', 'Pago verificado', 'En ediciones de pago: sube tu comprobante y la organización lo verifica.'),
   validating('validacion', 'En validación', 'Revisamos UID, nombres y requisitos.'),
   accepted('aceptada', 'Aceptada', 'Tu escuadra tiene cupo confirmado.'),
   credentials('credenciales', 'Salas asignadas', 'Recibes ID y clave de cada partida.'),
@@ -654,6 +718,8 @@ enum RegistrationStage {
       case 'en_validacion':
       case 'en validación':
         return RegistrationStage.validating;
+      case 'pago':
+        return RegistrationStage.payment;
       case 'aceptada':
       case 'aprobada':
         return RegistrationStage.accepted;
@@ -729,12 +795,15 @@ class Member {
     required this.role,
     required this.verified,
     this.schedule = const [],
+    this.hasPhoto = false,
   });
 
   final String name;
   final String uid;
   final String role;
   final bool verified;
+  /// El integrante tiene su foto en la inscripción.
+  final bool hasPhoto;
   /// Cronograma personal (duelos, turnos de check-in…).
   final List<ScheduleEntry> schedule;
 
@@ -752,6 +821,7 @@ class Member {
         'uid': uid,
         'rol': role,
         'verificado': verified,
+        'foto': hasPhoto,
       };
 
   static Member? tryParse(Object? raw) {
@@ -763,6 +833,7 @@ class Member {
       uid: _text(raw['uid'] ?? raw['id_juego']),
       role: _text(raw['rol'] ?? raw['role']),
       verified: raw['verificado'] == true,
+      hasPhoto: raw['foto'] == true,
       schedule: _list(raw['cronograma'])
           .map(ScheduleEntry.tryParse)
           .whereType<ScheduleEntry>()
@@ -807,6 +878,105 @@ class MatchCredential {
   }
 }
 
+/// Un comprobante (o pago registrado por la organización) del historial de pago.
+class PaymentRecord {
+  const PaymentRecord({
+    required this.status,
+    required this.statusLabel,
+    this.amount = '',
+    this.reference = '',
+    this.method = '',
+    this.sentAt,
+    this.note = '',
+  });
+
+  /// submitted · verified · rejected · replaced
+  final String status;
+  final String statusLabel;
+  final String amount;
+  final String reference;
+  final String method;
+  final DateTime? sentAt;
+
+  /// Motivo cuando el comprobante fue rechazado.
+  final String note;
+
+  Map<String, Object?> toJson() => {
+        'estado': status,
+        'estado_texto': statusLabel,
+        'monto': amount,
+        'referencia': reference,
+        'metodo': method,
+        if (sentAt != null) 'enviado': sentAt!.toIso8601String(),
+        'nota': note,
+      };
+
+  static PaymentRecord? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final status = _text(raw['estado']);
+    if (status.isEmpty) return null;
+    return PaymentRecord(
+      status: status,
+      statusLabel: _text(raw['estado_texto']),
+      amount: _text(raw['monto']),
+      reference: _text(raw['referencia']),
+      method: _text(raw['metodo']),
+      sentAt: DateTime.tryParse(_text(raw['enviado']))?.toLocal(),
+      note: _text(raw['nota']),
+    );
+  }
+}
+
+/// Pago de la inscripción en ediciones de pago: estado, monto, instrucciones y comprobantes enviados.
+class PaymentInfo {
+  const PaymentInfo({
+    required this.status,
+    required this.statusLabel,
+    this.amount = '',
+    this.instructions = '',
+    this.canUpload = false,
+    this.history = const [],
+  });
+
+  /// pending · submitted · verified · rejected
+  final String status;
+  final String statusLabel;
+  final String amount;
+  final String instructions;
+  final bool canUpload;
+  final List<PaymentRecord> history;
+
+  bool get verified => status == 'verified';
+  bool get inReview => status == 'submitted';
+  bool get rejected => status == 'rejected';
+
+  /// Último motivo de rechazo, para mostrarlo junto al botón de reenviar.
+  String get rejectionNote => history.firstWhere((h) => h.status == 'rejected', orElse: () => const PaymentRecord(status: '', statusLabel: '')).note;
+
+  Map<String, Object?> toJson() => {
+        'estado': status,
+        'estado_texto': statusLabel,
+        'monto': amount,
+        'instrucciones': instructions,
+        'puede_subir': canUpload,
+        'historial': history.map((h) => h.toJson()).toList(),
+      };
+
+  static PaymentInfo? tryParse(Object? raw) {
+    if (raw is! Map) return null;
+    final status = _text(raw['estado']);
+    if (status.isEmpty) return null;
+    return PaymentInfo(
+      status: status,
+      statusLabel: _text(raw['estado_texto']),
+      amount: _text(raw['monto']),
+      instructions: _text(raw['instrucciones']),
+      canUpload: raw['puede_subir'] == true,
+      history: _list(raw['historial']).map(PaymentRecord.tryParse).whereType<PaymentRecord>().toList(growable: false),
+    );
+  }
+}
+
 class Registration {
   const Registration({
     required this.code,
@@ -822,6 +992,7 @@ class Registration {
     this.schedule = const [],
     this.local = false,
     this.observation = '',
+    this.payment,
   });
 
   final String code;
@@ -840,7 +1011,22 @@ class Registration {
   /// Observación del organizador (p. ej. «falta UID del suplente»).
   final String observation;
 
-  double get progress => (stage.index + 1) / RegistrationStage.values.length;
+  /// Pago de la inscripción (null en ediciones gratuitas).
+  final PaymentInfo? payment;
+
+  /// Etapas que recorre esta inscripción: el pago solo aparece en ediciones de pago.
+  List<RegistrationStage> get stages => [
+        for (final stage in RegistrationStage.values)
+          if (stage != RegistrationStage.payment || payment != null) stage,
+      ];
+
+  /// Posición de la etapa actual dentro de [stages].
+  int get stageStep {
+    final index = stages.indexOf(stage);
+    return index < 0 ? 0 : index;
+  }
+
+  double get progress => (stageStep + 1) / stages.length;
 
   int get verifiedCount => members.where((m) => m.verified).length;
 
@@ -857,6 +1043,12 @@ class Registration {
             .toList(),
         'integrantes': members.map((m) => m.toJson()).toList(),
         'local': local,
+        if (observation.isNotEmpty) 'observacion': observation,
+        if (payment != null) 'pago': payment!.toJson(),
+        if (schedule.isNotEmpty)
+          'cronograma': schedule
+              .map((s) => {'fecha': s.rawDate, 'hora': s.time, 'actividad': s.activity, 'sala': s.room, 'mapa': s.map})
+              .toList(),
       };
 
   static Registration? tryParse(Object? raw) {
@@ -873,6 +1065,7 @@ class Registration {
       stage: RegistrationStage.parse(raw['estado']),
       observation: _text(raw['observacion']),
       local: raw['local'] == true,
+      payment: PaymentInfo.tryParse(raw['pago']),
       members: _list(raw['integrantes']).map(Member.tryParse).whereType<Member>().toList(growable: false),
       history: _list(raw['historial']).map(StageLog.tryParse).whereType<StageLog>().toList(growable: false),
       credentials: _list(raw['credenciales'])
@@ -925,6 +1118,18 @@ class ChatMessage {
         'hora': at.millisecondsSinceEpoch,
         'auto': automatic,
       };
+
+  /// Mensaje del chat de soporte del servidor (`/yo/mensajes`).
+  static ChatMessage? fromServer(Object? raw) {
+    if (raw is! Map) return null;
+    final text = _text(raw['texto']);
+    if (text.isEmpty) return null;
+    return ChatMessage(
+      text: text,
+      fromUser: raw['de_organizacion'] != true,
+      at: DateTime.tryParse(_text(raw['fecha']))?.toLocal() ?? DateTime.now(),
+    );
+  }
 
   static ChatMessage? tryParse(Object? raw) {
     if (raw is! Map) return null;

@@ -1,0 +1,80 @@
+/* Movimientos breves para datos y avisos; ambiente continuo solo en escenas de espera. */
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes rf-title-arrive {
+    from { clip-path: inset(0 100% 0 0); translate: -.65em 0; }
+    to { clip-path: inset(0); translate: 0 0; }
+  }
+  @keyframes rf-panel-arrive {
+    from { opacity: 0; translate: 0 12px; }
+    to { opacity: 1; translate: 0 0; }
+  }
+  @keyframes rf-crest-float {
+    0%,100% { translate: 0 0; }
+    50% { translate: 0 -8px; }
+  }
+  @keyframes rf-gold-trace {
+    0%,72% { scale: .18 1; opacity: .45; }
+    86% { scale: 1 1; opacity: 1; }
+    100% { scale: .18 1; opacity: .45; }
+  }
+  .scene-head .title,.spot-head .title,.draw-scene h1,.rf-break #msg,
+  .room-access h1,.production-wait h1,.v-intro .center .logo {
+    animation: rf-title-arrive .68s cubic-bezier(.2,.75,.25,1) both;
+  }
+  .vx-head,.tk-top,.bo-foot,.an-foot,.chat-box header,.mv-bug,
+  .board:not(.hidden) .board-head,.broadcast-identity:not(.hidden),
+  .production-card:not(.hidden) .production-copy,.banner:not(.hidden),
+  .poll:not(.hidden) header,.ad-talk:not(.hidden) .at-copy {
+    animation: rf-panel-arrive .34s ease-out both;
+  }
+  .rf-crest img,.v-intro .scene-brand img { animation: rf-crest-float 7s ease-in-out infinite; }
+  .rf-label i { transform-origin: left; animation: rf-gold-trace 6s ease-in-out infinite; }
+  .scene-head .eyebrow::after,.spot-head .eyebrow::after {
+    content: ""; display: inline-block; vertical-align: middle; margin-left: .75em;
+    width: 2.5em; height: 2px; background: #dfb55e; transform-origin: left;
+    animation: rf-gold-trace 8s ease-in-out infinite;
+  }
+  .composite-frame.on { animation: rf-frame-reveal .55s ease-out; }
+  @keyframes rf-frame-reveal { from { clip-path: inset(0 7% 0 0); } to { clip-path: inset(0); } }
+}
+
+body[data-overlay] .sponsors { min-width:0; max-width:100%; flex-wrap:nowrap; align-items:center; gap:12px; }
+body[data-overlay] .sponsors:empty, .cs-sponsors:has(.sponsors:empty) { display:none; }
+body[data-overlay] .sponsors .sponsor { box-sizing:border-box; min-width:0; max-width:260px; height:42px; padding:4px 14px; gap:10px; overflow:hidden; border-inline-start:3px solid #d9b569; background:#f0ede6; color:#191815; }
+body[data-overlay] .sponsors .sponsor img { width:auto; flex:0 1 auto; max-width:92px; height:32px; object-fit:contain; }
+body[data-overlay] .sponsors .sponsor span { min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.agenda-foot .sponsors { max-width:40%; }
+.rf-break footer { justify-content:center; }
+.spot-side .sponsors { margin-top:auto; }
+body[data-overlay=vertical] .vx-foot .sponsor { max-width:420px; height:64px; font-size:22px; }
+body[data-overlay=vertical] .vx-foot .sponsor img { height:48px; max-width:130px; }
+body[data-overlay=graficos] .sponsor-spot { top:36px; right:490px; width:350px; height:90px; border-top-width:3px; }
+body[data-overlay=graficos] .sponsor-spot .ss-top,body[data-overlay=graficos] .sponsor-spot .ss-foot { display:none; }
+body[data-overlay=graficos] .sponsor-spot .ss-logo { flex-basis:90px; width:90px; }
+body[data-overlay=graficos] .sponsor-spot .ss-logo img { max-height:62px; }
+body[data-overlay=graficos] .sponsor-spot .ss-tag { left:104px; top:9px; font-size:20px; }
+body[data-overlay=graficos] .sponsor-spot .ss-name { left:104px; top:36px; right:12px; font-size:21px; }
+body[data-overlay=graficos]:has(:is(#takeover,#pvpMini,#adTalk,#productionCard,#alert,#spot,#banner,#poll):not(.hidden)) #sponsorSpot { visibility:hidden; }
+@media (prefers-reduced-motion:no-preference) {
+  @keyframes rf-left-in { from { opacity:0; translate:-24px 0; } to { opacity:1; translate:0 0; } }
+  @keyframes rf-right-in { from { opacity:0; translate:24px 0; } to { opacity:1; translate:0 0; } }
+  @keyframes rf-focus-in { from { opacity:0; scale:.965; } to { opacity:1; scale:1; } }
+  .sponsors .sponsor { animation:rf-panel-arrive .32s ease-out both; }
+  .agenda-list,.rooms-grid,.rr-grid,.v-standings #cols,.v-teams #slots,.v-stats #players,.v-results #rest { animation:rf-panel-arrive .48s .08s ease-out both; }
+  .pvp-arena .side-a,.vs-arena > :first-child,.count-layout > :first-child,.cam-plate-0,.mv-plate { animation:rf-left-in .48s ease-out both; }
+  .pvp-arena .side-b,.vs-arena > :last-child,.count-layout > :last-child,.cam-plate-1,.spot-side { animation:rf-right-in .48s ease-out both; }
+  .mvp-copy,.grand-podium,.draw-frame:not([hidden]),.room-access #roomAccessCard:not(.hidden),.tk-top .tk-seal,.rf-break .rf-copy { animation:rf-focus-in .52s ease-out both; }
+  .vx-board,.v-hud .bar,.v-chat .chat-box,.an-foot,.bo-foot,.tk-foot,.room-access #roomAccessWaiting,.production-wait small { animation:rf-panel-arrive .42s ease-out both; }
+}
+
+/* Reserva la pauta a las escenas con un espacio propio. */
+body[data-overlay=hud] #broadcastIdentity,
+body[data-overlay=vertical] .vx-foot,
+body[data-overlay=casters] .cs-sponsors,
+body[data-overlay=intro] .partners,
+body[data-overlay=graficos] #sponsorSpot,
+body[data-overlay=graficos] #toSponsor,
+body:is([data-overlay=hud],[data-overlay=graficos]) #productionCard[data-kind=sponsor] { display:none !important; }
+.rf-break { grid-template-rows:auto minmax(0,1fr) 9vh !important; }
+.rf-break section { overflow:hidden; }
+.rf-break footer { box-sizing:border-box; min-height:0; padding-block:0; }

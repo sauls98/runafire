@@ -9,6 +9,7 @@ import 'app_shell.dart';
 import 'cards.dart';
 import 'news_detail_page.dart';
 import 'photo_viewer_page.dart';
+import 'modules.dart';
 import 'widgets.dart';
 
 /// Noticias y fotos de todos los eventos.
@@ -24,7 +25,8 @@ class CommunityPage extends StatelessWidget {
         backgroundColor: Colors.transparent,
         extendBodyBehindAppBar: true,
         appBar: RunaTopBar(
-          title: 'Noticias y fotos',
+          title: 'Comunidad',
+          bottom: const CommunitySections(),
           onNotifications: () => openNotifications(context),
           onSupport: () => openSupport(context),
         ),
@@ -167,7 +169,7 @@ class _AlbumCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  RunaImage(asset: cover?.asset ?? '', decodeWidth: 480),
+                  RunaImage(asset: cover?.thumb ?? '', decodeWidth: 480),
                   Positioned(
                     right: 8,
                     top: 8,
@@ -180,7 +182,7 @@ class _AlbumCard extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
             child: Text(
-              album.name.toUpperCase(),
+              album.name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.titleSmall,

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show ImageFilter;
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,7 +11,6 @@ import '../content_repository.dart';
 import '../dates.dart';
 import '../models.dart';
 import '../theme.dart';
-import 'profile_page.dart';
 
 // ===========================================================================
 // Estructura
@@ -25,11 +25,16 @@ class PageBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final screenWidth = MediaQuery.sizeOf(context).width;
+    final tokens = RunaThemeTokens.of(context);
+    final horizontalInset = screenWidth < 360 ? 14.0 : 20.0;
+    final maxContentWidth =
+        screenWidth >= 1100 ? tokens.contentMaxWidth : 640.0;
     return Center(
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
+        constraints: BoxConstraints(maxWidth: maxContentWidth),
         child: Padding(
-          padding: padding ?? const EdgeInsets.symmetric(horizontal: 18),
+          padding: padding ?? EdgeInsets.symmetric(horizontal: horizontalInset),
           child: child,
         ),
       ),
@@ -47,6 +52,7 @@ class RunaTopBar extends StatelessWidget implements PreferredSizeWidget {
     this.onNotifications,
     this.onSupport,
     this.showBrand = false,
+    this.bottom,
   });
 
   final String title;
@@ -54,8 +60,13 @@ class RunaTopBar extends StatelessWidget implements PreferredSizeWidget {
   final VoidCallback? onSupport;
   final bool showBrand;
 
+  /// Fila de secciones del módulo (p. ej. Eventos · Mi inscripción · Resultados).
+  final Widget? bottom;
+
+  static const bottomHeight = 50.0;
+
   @override
-  Size get preferredSize => const Size.fromHeight(58);
+  Size get preferredSize => Size.fromHeight(58 + (bottom == null ? 0 : bottomHeight));
 
   @override
   Widget build(BuildContext context) {
@@ -63,40 +74,39 @@ class RunaTopBar extends StatelessWidget implements PreferredSizeWidget {
     final unread = state.unreadNotices;
     return ClipRect(
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
+        filter: ImageFilter.blur(
+            sigmaX: RunaThemeTokens.of(context).glassBlur,
+            sigmaY: RunaThemeTokens.of(context).glassBlur),
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: RunaColors.paper.withOpacity(0.72),
-            border: Border(bottom: BorderSide(color: RunaColors.ink.withOpacity(0.07), width: 0.6)),
+            color: RunaColors.paper.withOpacity(0.82),
+            border: Border(
+                bottom: BorderSide(
+                    color: RunaColors.gold.withOpacity(0.18), width: 0.6)),
           ),
           child: AppBar(
             toolbarHeight: 58,
             backgroundColor: Colors.transparent,
-            systemOverlayStyle: SystemUiOverlayStyle.dark,
+            systemOverlayStyle: SystemUiOverlayStyle.light,
             titleSpacing: 16,
+            bottom: bottom == null ? null : PreferredSize(preferredSize: const Size.fromHeight(bottomHeight), child: bottom!),
             title: showBrand
-                ? const FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: BrandWordmark())
+                ? const FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: BrandWordmark())
                 : Row(
                     children: [
-                      Container(
-                        width: 4,
-                        height: 18,
-                        margin: const EdgeInsets.only(right: 10),
-                        decoration: BoxDecoration(
-                          gradient: RunaColors.goldGradient,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
                       Flexible(
                         child: Text(
-                          title.toUpperCase(),
+                          title,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontFamily: kDisplayFont,
                             fontWeight: FontWeight.w700,
                             fontSize: 20,
-                            letterSpacing: 1,
-                            color: RunaColors.ink,
+                            letterSpacing: -0.4,
+                            color: RunaColors.text,
                           ),
                         ),
                       ),
@@ -111,7 +121,9 @@ class RunaTopBar extends StatelessWidget implements PreferredSizeWidget {
                 ),
               if (onNotifications != null)
                 GlassIconButton(
-                  tooltip: unread > 0 ? '$unread notificaciones sin leer' : 'Notificaciones',
+                  tooltip: unread > 0
+                      ? '$unread notificaciones sin leer'
+                      : 'Notificaciones',
                   icon: CupertinoIcons.bell,
                   badge: unread,
                   onPressed: onNotifications!,
@@ -157,16 +169,22 @@ class GlassIconButton extends StatelessWidget {
             height: 40,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.white.withOpacity(0.62),
-              border: Border.all(color: Colors.white.withOpacity(0.9), width: 0.8),
-              boxShadow: const [BoxShadow(color: Color(0x140d0900), blurRadius: 12, offset: Offset(0, 4))],
+              color: RunaColors.card.withOpacity(0.9),
+              border:
+                  Border.all(color: RunaColors.gold.withOpacity(0.25), width: 0.8),
+              boxShadow: const [
+                BoxShadow(
+                    color: Color(0x140d0900),
+                    blurRadius: 12,
+                    offset: Offset(0, 4))
+              ],
             ),
             child: Badge(
               isLabelVisible: badge > 0,
               backgroundColor: RunaColors.danger,
               label: Text('$badge'),
               offset: const Offset(4, -4),
-              child: Icon(icon, size: 21, color: RunaColors.ink),
+              child: Icon(icon, size: 21, color: RunaColors.text),
             ),
           ),
         ),
@@ -189,7 +207,9 @@ class _ProfileButton extends StatelessWidget {
         child: Pressable(
           onTap: () {
             HapticFeedback.selectionClick();
-            pushPage(context, const ProfilePage());
+            // El perfil es una pestaña: se vuelve a la raíz y se abre.
+            Navigator.of(context).popUntil((route) => route.isFirst);
+            RunaScope.of(context).tab.value = RunaTab.profile;
           },
           child: Container(
             key: const ValueKey('open-profile'),
@@ -197,8 +217,13 @@ class _ProfileButton extends StatelessWidget {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               gradient: session == null ? null : RunaColors.goldGradient,
-              color: session == null ? Colors.white.withOpacity(0.9) : null,
-              boxShadow: const [BoxShadow(color: Color(0x140d0900), blurRadius: 12, offset: Offset(0, 4))],
+              color: session == null ? RunaColors.card : null,
+              boxShadow: const [
+                BoxShadow(
+                    color: Color(0x140d0900),
+                    blurRadius: 12,
+                    offset: Offset(0, 4))
+              ],
             ),
             child: UserAvatar(session: session, size: 36),
           ),
@@ -224,7 +249,7 @@ class UserAvatar extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: current == null ? Colors.white.withOpacity(0.62) : null,
+            color: current == null ? RunaColors.card : null,
             gradient: current == null
                 ? null
                 : const LinearGradient(
@@ -234,7 +259,8 @@ class UserAvatar extends StatelessWidget {
                   ),
           ),
           child: current == null
-              ? Icon(CupertinoIcons.person_fill, size: size * 0.52, color: RunaColors.ink)
+              ? Icon(CupertinoIcons.person_fill,
+                  size: size * 0.52, color: RunaColors.gold)
               : Text(
                   current.initials,
                   style: TextStyle(
@@ -249,12 +275,11 @@ class UserAvatar extends StatelessWidget {
     final url = current?.photoUrl;
     if (url == null || url.isEmpty) return fallback();
     return ClipOval(
-      child: Image.network(
-        url,
+      child: Image(
+        image: ResizeImage(CachedNetworkImageProvider(url), width: (size * 3).round(), policy: ResizeImagePolicy.fit),
         width: size,
         height: size,
         fit: BoxFit.cover,
-        cacheWidth: (size * 3).round(),
         errorBuilder: (_, __, ___) => fallback(),
       ),
     );
@@ -263,7 +288,8 @@ class UserAvatar extends StatelessWidget {
 
 /// Reduce ligeramente el widget al pulsarlo (sensación «iOS»).
 class Pressable extends StatefulWidget {
-  const Pressable({super.key, required this.child, this.onTap, this.scale = 0.95});
+  const Pressable(
+      {super.key, required this.child, this.onTap, this.scale = 0.95});
 
   final Widget child;
   final VoidCallback? onTap;
@@ -282,6 +308,8 @@ class _PressableState extends State<Pressable> {
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    final tokens = RunaThemeTokens.of(context);
     return Semantics(
       button: widget.onTap != null,
       child: GestureDetector(
@@ -292,7 +320,11 @@ class _PressableState extends State<Pressable> {
         onTap: widget.onTap,
         child: AnimatedScale(
           scale: _down ? widget.scale : 1,
-          duration: Duration(milliseconds: _down ? 90 : 240),
+          duration: reduceMotion
+              ? Duration.zero
+              : (_down
+                  ? tokens.microDuration
+                  : const Duration(milliseconds: 240)),
           curve: _down ? Curves.easeOut : Curves.easeOutBack,
           child: widget.child,
         ),
@@ -304,7 +336,12 @@ class _PressableState extends State<Pressable> {
 /// Icono tipo app de iOS: cuadrado redondeado con degradado y brillo
 /// superior, o versión translúcida (`soft`).
 class AppIcon extends StatelessWidget {
-  const AppIcon({super.key, required this.icon, this.size = 42, this.soft = false, this.tint = RunaColors.gold});
+  const AppIcon(
+      {super.key,
+      required this.icon,
+      this.size = 42,
+      this.soft = false,
+      this.tint = RunaColors.gold});
 
   final IconData icon;
   final double size;
@@ -323,7 +360,8 @@ class AppIcon extends StatelessWidget {
           color: tint.withOpacity(0.14),
           border: Border.all(color: tint.withOpacity(0.24), width: 0.8),
         ),
-        child: Icon(icon, size: size * 0.5, color: Color.lerp(tint, RunaColors.ink, 0.45)),
+        child: Icon(icon,
+            size: size * 0.5, color: Color.lerp(tint, Colors.white, 0.2)),
       );
     }
     return Container(
@@ -337,7 +375,10 @@ class AppIcon extends StatelessWidget {
           colors: [Color(0xff2e2715), RunaColors.ink],
         ),
         boxShadow: [
-          BoxShadow(color: RunaColors.gold.withOpacity(0.28), blurRadius: 14, offset: const Offset(0, 6)),
+          BoxShadow(
+              color: RunaColors.gold.withOpacity(0.28),
+              blurRadius: 14,
+              offset: const Offset(0, 6)),
         ],
       ),
       child: Stack(
@@ -350,17 +391,22 @@ class AppIcon extends StatelessWidget {
             height: size * 0.5,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                borderRadius: BorderRadius.vertical(top: Radius.circular(size * 0.3)),
+                borderRadius:
+                    BorderRadius.vertical(top: Radius.circular(size * 0.3)),
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Colors.white.withOpacity(0.16), Colors.white.withOpacity(0)],
+                  colors: [
+                    Colors.white.withOpacity(0.16),
+                    Colors.white.withOpacity(0)
+                  ],
                 ),
               ),
             ),
           ),
           ShaderMask(
-            shaderCallback: (rect) => RunaColors.goldGradient.createShader(rect),
+            shaderCallback: (rect) =>
+                RunaColors.goldGradient.createShader(rect),
             child: Icon(icon, size: size * 0.5, color: Colors.white),
           ),
         ],
@@ -376,7 +422,7 @@ class Glass extends StatelessWidget {
     required this.child,
     this.radius = 24,
     this.opacity = 0.62,
-    this.color = Colors.white,
+    this.color = RunaColors.card,
     this.blur = 22,
     this.padding = EdgeInsets.zero,
   });
@@ -394,7 +440,10 @@ class Glass extends StatelessWidget {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: r,
-        boxShadow: const [BoxShadow(color: Color(0x1f0d0900), blurRadius: 30, offset: Offset(0, 12))],
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x1f0d0900), blurRadius: 30, offset: Offset(0, 12))
+        ],
       ),
       child: ClipRRect(
         borderRadius: r,
@@ -405,7 +454,8 @@ class Glass extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: r,
               color: color.withOpacity(opacity),
-              border: Border.all(color: Colors.white.withOpacity(0.7), width: 0.8),
+              border:
+                  Border.all(color: RunaColors.gold.withOpacity(0.18), width: 0.8),
             ),
             child: child,
           ),
@@ -443,7 +493,8 @@ class RunaBackdrop extends StatelessWidget {
         Positioned(
           bottom: -size.width * 0.4,
           left: -size.width * 0.4,
-          child: blob(const Color(0xff6f8f4e).withOpacity(0.14), size.width * 1.2),
+          child:
+              blob(const Color(0xff6f8f4e).withOpacity(0.14), size.width * 1.2),
         ),
         Positioned(
           top: size.height * 0.42,
@@ -463,7 +514,8 @@ class TopInset extends StatelessWidget {
   final double extra;
 
   @override
-  Widget build(BuildContext context) => SizedBox(height: MediaQuery.paddingOf(context).top + extra);
+  Widget build(BuildContext context) =>
+      SizedBox(height: MediaQuery.paddingOf(context).top + extra);
 }
 
 /// Espacio sobre la barra inferior flotante.
@@ -473,7 +525,8 @@ class BottomInset extends StatelessWidget {
   final double extra;
 
   @override
-  Widget build(BuildContext context) => SizedBox(height: MediaQuery.paddingOf(context).bottom + extra);
+  Widget build(BuildContext context) =>
+      SizedBox(height: MediaQuery.paddingOf(context).bottom + extra);
 }
 
 /// Logotipo «RUNA FIRE» con emblema.
@@ -488,16 +541,22 @@ class BrandWordmark extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Image.asset(kRunaEmblem, width: size + 14, height: size + 14, cacheWidth: 128),
+        Image.asset(kRunaEmblem,
+            width: size + 14, height: size + 14, cacheWidth: 128),
         const SizedBox(width: 9),
         Text.rich(
           TextSpan(
             children: [
-              TextSpan(text: 'RUNA ', style: TextStyle(color: onDark ? Colors.white : RunaColors.ink)),
-              const TextSpan(text: 'FIRE', style: TextStyle(color: RunaColors.gold)),
+              TextSpan(
+                  text: 'RUNA ',
+                  style:
+                      TextStyle(color: onDark ? Colors.white : RunaColors.text)),
+              const TextSpan(
+                  text: 'FIRE', style: TextStyle(color: RunaColors.gold)),
             ],
           ),
-          style: TextStyle(fontFamily: kHeroFont, fontSize: size, letterSpacing: 1),
+          style: TextStyle(
+              fontFamily: kHeroFont, fontSize: size, letterSpacing: 1),
         ),
       ],
     );
@@ -537,25 +596,30 @@ class SectionTitle extends StatelessWidget {
                 Text.rich(
                   TextSpan(
                     children: [
-                      TextSpan(text: title.toUpperCase()),
+                      TextSpan(text: title),
                       if (accent.isNotEmpty) const TextSpan(text: ' '),
                       if (accent.isNotEmpty)
-                        TextSpan(text: accent.toUpperCase(), style: const TextStyle(color: RunaColors.gold)),
+                        TextSpan(
+                            text: accent,
+                            style: const TextStyle(color: RunaColors.gold)),
                     ],
                   ),
                   style: TextStyle(
                     fontFamily: kDisplayFont,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 25,
-                    height: 1,
-                    color: dark ? Colors.white : RunaColors.ink,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 24,
+                    height: 1.1,
+                    letterSpacing: -0.8,
+                    color: dark ? Colors.white : RunaColors.text,
                   ),
                 ),
                 if (lead != null) ...[
                   const SizedBox(height: 5),
                   Text(
                     lead!,
-                    style: TextStyle(fontSize: 13.5, color: dark ? RunaColors.onInkMuted : RunaColors.muted),
+                    style: TextStyle(
+                        fontSize: 13.5,
+                        color: dark ? RunaColors.onInkMuted : RunaColors.muted),
                   ),
                 ],
               ],
@@ -571,8 +635,9 @@ class SectionTitle extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(action!.toUpperCase()),
-                  const Icon(CupertinoIcons.chevron_right, size: 20),
+                  Text(action!, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 15.5, letterSpacing: -0.2)),
+                  const SizedBox(width: 2),
+                  const Icon(CupertinoIcons.chevron_right, size: 16),
                 ],
               ),
             ),
@@ -603,11 +668,15 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = BorderRadius.circular(kRunaRadius);
+    final radius =
+        BorderRadius.circular(RunaThemeTokens.of(context).cardRadius);
     // Blanco translúcido con borde de luz: deja intuir el fondo como el
     // cristal de iOS sin el coste de desenfocar cada tarjeta.
-    final fill = color == RunaColors.card ? Colors.white.withOpacity(0.78) : color;
-    final edge = borderColor == RunaColors.line ? Colors.white.withOpacity(0.95) : borderColor;
+    final fill =
+        color == RunaColors.card ? RunaColors.card.withOpacity(0.92) : color;
+    final edge = borderColor == RunaColors.line
+        ? RunaColors.soft
+        : borderColor;
     return DecoratedBox(
       decoration: BoxDecoration(
         color: fill,
@@ -632,7 +701,8 @@ class Panel extends StatelessWidget {
                     height: 4,
                     decoration: const BoxDecoration(
                       gradient: RunaColors.goldGradient,
-                      borderRadius: BorderRadius.vertical(bottom: Radius.circular(4)),
+                      borderRadius:
+                          BorderRadius.vertical(bottom: Radius.circular(4)),
                     ),
                   ),
                 ),
@@ -646,7 +716,11 @@ class Panel extends StatelessWidget {
 
 /// Bloque oscuro (`.section.is-dark`, `.hero-community`).
 class InkPanel extends StatelessWidget {
-  const InkPanel({super.key, required this.child, this.padding = const EdgeInsets.all(18), this.onTap});
+  const InkPanel(
+      {super.key,
+      required this.child,
+      this.padding = const EdgeInsets.all(18),
+      this.onTap});
 
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -660,7 +734,10 @@ class InkPanel extends StatelessWidget {
         gradient: RunaColors.inkGradient,
         borderRadius: radius,
         border: Border.all(color: RunaColors.gold.withOpacity(0.45)),
-        boxShadow: const [BoxShadow(color: Color(0x330d0900), blurRadius: 34, offset: Offset(0, 14))],
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x330d0900), blurRadius: 34, offset: Offset(0, 14))
+        ],
       ),
       child: Material(
         type: MaterialType.transparency,
@@ -713,7 +790,9 @@ class CutButton extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Icon(icon, size: 20), const SizedBox(width: 8)],
-          Flexible(child: Text(label.toUpperCase(), overflow: TextOverflow.ellipsis)),
+          Flexible(
+              child:
+                  Text(label, overflow: TextOverflow.ellipsis)),
         ],
       ),
     );
@@ -725,7 +804,8 @@ enum TagTone { neutral, gold, ok, warn, danger, info, ink }
 
 /// Etiqueta tipo píldora (`.tag`).
 class Tag extends StatelessWidget {
-  const Tag({super.key, required this.label, this.tone = TagTone.neutral, this.icon});
+  const Tag(
+      {super.key, required this.label, this.tone = TagTone.neutral, this.icon});
 
   final String label;
   final TagTone tone;
@@ -758,25 +838,29 @@ class Tag extends StatelessWidget {
       // restricciones y aun así recortar el texto con «…».
       constraints: const BoxConstraints(maxWidth: 240),
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 4)],
+          if (icon != null) ...[
+            Icon(icon, size: 13, color: fg),
+            const SizedBox(width: 4)
+          ],
           Flexible(
             child: Text(
-            label.toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontFamily: kDisplayFont,
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
-              letterSpacing: 0.7,
-              color: fg,
-              height: 1.2,
+              label.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: kDisplayFont,
+                fontWeight: FontWeight.w700,
+                fontSize: 12,
+                letterSpacing: -0.1,
+                color: fg,
+                height: 1.2,
+              ),
             ),
-          ),
           ),
         ],
       ),
@@ -828,7 +912,11 @@ class ChipFilters extends StatelessWidget {
 }
 
 class _Chip extends StatelessWidget {
-  const _Chip({required this.label, required this.active, required this.onTap, this.count});
+  const _Chip(
+      {required this.label,
+      required this.active,
+      required this.onTap,
+      this.count});
 
   final String label;
   final bool active;
@@ -841,8 +929,10 @@ class _Chip extends StatelessWidget {
       selected: active,
       button: true,
       child: Material(
-        color: active ? RunaColors.ink : RunaColors.card,
-        shape: StadiumBorder(side: BorderSide(color: active ? RunaColors.ink : RunaColors.lineStrong)),
+        color: active ? RunaColors.gold : RunaColors.card,
+        shape: StadiumBorder(
+            side: BorderSide(
+                color: active ? RunaColors.gold : RunaColors.lineStrong)),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: onTap,
@@ -857,16 +947,17 @@ class _Chip extends StatelessWidget {
                     fontFamily: kDisplayFont,
                     fontWeight: FontWeight.w700,
                     fontSize: 14,
-                    letterSpacing: 0.6,
-                    color: active ? RunaColors.gold : RunaColors.ink,
+                    letterSpacing: -0.1,
+                    color: active ? RunaColors.ink : RunaColors.text,
                   ),
                 ),
                 if (count != null) ...[
                   const SizedBox(width: 6),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
                     decoration: BoxDecoration(
-                      color: active ? RunaColors.gold : RunaColors.soft,
+                      color: active ? RunaColors.ink : RunaColors.soft,
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
@@ -875,7 +966,7 @@ class _Chip extends StatelessWidget {
                         fontFamily: kDisplayFont,
                         fontWeight: FontWeight.w700,
                         fontSize: 12,
-                        color: active ? RunaColors.ink : RunaColors.muted,
+                        color: active ? RunaColors.gold : RunaColors.muted,
                       ),
                     ),
                   ),
@@ -909,9 +1000,17 @@ class NoticeBox extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (bg, border, fg) = switch (tone) {
-      TagTone.danger => (RunaColors.dangerSoft, RunaColors.danger, const Color(0xff7a0009)),
+      TagTone.danger => (
+          RunaColors.dangerSoft,
+          RunaColors.danger,
+          const Color(0xff7a0009)
+        ),
       TagTone.ok => (RunaColors.okSoft, RunaColors.ok, const Color(0xff0b5a28)),
-      TagTone.info => (RunaColors.infoSoft, RunaColors.info, const Color(0xff0f3d66)),
+      TagTone.info => (
+          RunaColors.infoSoft,
+          RunaColors.info,
+          const Color(0xff0f3d66)
+        ),
       _ => (RunaColors.warnSoft, RunaColors.gold, RunaColors.text),
     };
     return Material(
@@ -921,7 +1020,8 @@ class NoticeBox extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: Container(
-          decoration: BoxDecoration(border: Border(left: BorderSide(color: border, width: 4))),
+          decoration: BoxDecoration(
+              border: Border(left: BorderSide(color: border, width: 4))),
           padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -929,7 +1029,11 @@ class NoticeBox extends StatelessWidget {
               if (icon != null) ...[
                 Padding(
                   padding: const EdgeInsets.only(top: 1),
-                  child: Icon(icon, size: 20, color: border == RunaColors.gold ? RunaColors.goldText : border),
+                  child: Icon(icon,
+                      size: 20,
+                      color: border == RunaColors.gold
+                          ? RunaColors.goldText
+                          : border),
                 ),
                 const SizedBox(width: 10),
               ],
@@ -943,18 +1047,23 @@ class NoticeBox extends StatelessWidget {
                         fontFamily: kDisplayFont,
                         fontWeight: FontWeight.w700,
                         fontSize: 15.5,
-                        letterSpacing: 0.4,
+                        letterSpacing: -0.1,
                         color: fg,
                       ),
                     ),
                     if (message.isNotEmpty) ...[
                       const SizedBox(height: 2),
-                      Text(message, style: TextStyle(fontSize: 13.5, height: 1.4, color: fg.withOpacity(0.85))),
+                      Text(message,
+                          style: TextStyle(
+                              fontSize: 13.5,
+                              height: 1.4,
+                              color: fg.withOpacity(0.85))),
                     ],
                   ],
                 ),
               ),
-              if (onTap != null) Icon(CupertinoIcons.chevron_right, color: fg.withOpacity(0.6)),
+              if (onTap != null)
+                Icon(CupertinoIcons.chevron_right, color: fg.withOpacity(0.6)),
             ],
           ),
         ),
@@ -990,6 +1099,7 @@ class PageHero extends StatelessWidget {
         color: RunaColors.soft,
         image: DecorationImage(
           image: AssetImage('assaets/runa/web/runa-header-m.jpg'),
+          colorFilter: ColorFilter.mode(Color(0x99000000), BlendMode.darken),
           fit: BoxFit.cover,
           alignment: Alignment.centerRight,
         ),
@@ -997,7 +1107,7 @@ class PageHero extends StatelessWidget {
       child: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xf2fbf9f4), Color(0xb3fbf9f4), Color(0x33fbf9f4)],
+            colors: [Color(0xf20a0907), Color(0xc00a0907), Color(0x660a0907)],
             stops: [0, 0.55, 1],
           ),
         ),
@@ -1015,7 +1125,7 @@ class PageHero extends StatelessWidget {
                         fontFamily: kDisplayFont,
                         fontWeight: FontWeight.w700,
                         fontSize: 13,
-                        letterSpacing: 2,
+                        letterSpacing: 0.6,
                         color: RunaColors.goldText,
                       ),
                     ),
@@ -1026,12 +1136,20 @@ class PageHero extends StatelessWidget {
                       child: Text(
                         title.toUpperCase(),
                         maxLines: 1,
-                        style: const TextStyle(fontFamily: kHeroFont, fontSize: 34, height: 0.95, color: RunaColors.ink),
+                        style: const TextStyle(
+                            fontFamily: kHeroFont,
+                            fontSize: 34,
+                            height: 0.95,
+                            color: RunaColors.text),
                       ),
                     ),
                     if (subtitle != null) ...[
                       const SizedBox(height: 8),
-                      Text(subtitle!, style: const TextStyle(fontSize: 13.5, color: RunaColors.muted, height: 1.4)),
+                      Text(subtitle!,
+                          style: const TextStyle(
+                              fontSize: 13.5,
+                              color: RunaColors.muted,
+                              height: 1.4)),
                     ],
                   ],
                 ),
@@ -1065,10 +1183,12 @@ class StatStrip extends StatelessWidget {
           child: Row(
             children: [
               for (var i = 0; i < items.length; i++) ...[
-                if (i > 0) const VerticalDivider(width: 1, color: Color(0x1affffff)),
+                if (i > 0)
+                  const VerticalDivider(width: 1, color: Color(0x1affffff)),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 14),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -1080,7 +1200,7 @@ class StatStrip extends StatelessWidget {
                             fontFamily: kDisplayFont,
                             fontWeight: FontWeight.w700,
                             fontSize: 11.5,
-                            letterSpacing: 1.2,
+                            letterSpacing: 0.6,
                             color: RunaColors.gold,
                           ),
                         ),
@@ -1115,7 +1235,8 @@ class StatStrip extends StatelessWidget {
 /// Cuenta atrás en bloques (`.countdown`). Se actualiza cada segundo solo
 /// mientras está visible en pantalla.
 class CountdownBlocks extends StatefulWidget {
-  const CountdownBlocks({super.key, required this.target, this.compact = false});
+  const CountdownBlocks(
+      {super.key, required this.target, this.compact = false});
 
   final DateTime target;
   final bool compact;
@@ -1161,7 +1282,8 @@ class _CountdownBlocksState extends State<CountdownBlocks> {
             if (i > 0) const SizedBox(width: 6),
             Expanded(
               child: Container(
-                padding: EdgeInsets.symmetric(vertical: widget.compact ? 8 : 11),
+                padding:
+                    EdgeInsets.symmetric(vertical: widget.compact ? 8 : 11),
                 decoration: BoxDecoration(
                   color: RunaColors.ink,
                   borderRadius: BorderRadius.circular(10),
@@ -1187,7 +1309,7 @@ class _CountdownBlocksState extends State<CountdownBlocks> {
                         fontFamily: kDisplayFont,
                         fontWeight: FontWeight.w700,
                         fontSize: 10.5,
-                        letterSpacing: 1,
+                        letterSpacing: -0.1,
                         color: RunaColors.onInk,
                       ),
                     ),
@@ -1226,19 +1348,23 @@ class SlotsBar extends StatelessWidget {
                 fontFamily: kDisplayFont,
                 fontWeight: FontWeight.w700,
                 fontSize: 13,
-                letterSpacing: 0.6,
-                color: dark ? Colors.white : RunaColors.ink,
+                letterSpacing: -0.1,
+                color: dark ? Colors.white : RunaColors.text,
               ),
             ),
             const Spacer(),
             Text(
-              left == 0 ? 'COMPLETO' : (almostFull ? '¡QUEDAN $left!' : 'QUEDAN $left'),
+              left == 0
+                  ? 'COMPLETO'
+                  : (almostFull ? '¡QUEDAN $left!' : 'QUEDAN $left'),
               style: TextStyle(
                 fontFamily: kDisplayFont,
                 fontWeight: FontWeight.w700,
                 fontSize: 12.5,
-                letterSpacing: 0.6,
-                color: almostFull ? RunaColors.danger : (dark ? RunaColors.gold : RunaColors.goldText),
+                letterSpacing: -0.1,
+                color: almostFull
+                    ? RunaColors.danger
+                    : (dark ? RunaColors.gold : RunaColors.goldText),
               ),
             ),
           ],
@@ -1276,7 +1402,8 @@ class DateBlock extends StatelessWidget {
         borderRadius: BorderRadius.circular(12),
       ),
       child: day == null
-          ? const Icon(CupertinoIcons.calendar_badge_minus, color: RunaColors.gold)
+          ? const Icon(CupertinoIcons.calendar_badge_minus,
+              color: RunaColors.gold)
           : Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -1296,7 +1423,7 @@ class DateBlock extends StatelessWidget {
                     fontFamily: kDisplayFont,
                     fontWeight: FontWeight.w700,
                     fontSize: 12,
-                    letterSpacing: 1.2,
+                    letterSpacing: 0.6,
                     color: Colors.white,
                   ),
                 ),
@@ -1308,7 +1435,12 @@ class DateBlock extends StatelessWidget {
 
 /// Línea de información con icono.
 class InfoLine extends StatelessWidget {
-  const InfoLine({super.key, required this.icon, required this.text, this.dark = false, this.maxLines = 2});
+  const InfoLine(
+      {super.key,
+      required this.icon,
+      required this.text,
+      this.dark = false,
+      this.maxLines = 2});
 
   final IconData icon;
   final String text;
@@ -1323,14 +1455,18 @@ class InfoLine extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, size: 16, color: dark ? RunaColors.gold : RunaColors.goldText),
+          Icon(icon,
+              size: 16, color: dark ? RunaColors.gold : RunaColors.goldText),
           const SizedBox(width: 7),
           Expanded(
             child: Text(
               text,
               maxLines: maxLines,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13.5, height: 1.35, color: dark ? RunaColors.onInk : RunaColors.muted),
+              style: TextStyle(
+                  fontSize: 13.5,
+                  height: 1.35,
+                  color: dark ? RunaColors.onInk : RunaColors.muted),
             ),
           ),
         ],
@@ -1345,6 +1481,19 @@ class InfoLine extends StatelessWidget {
 
 /// Imagen de asset con decodificación reducida (`cacheWidth`) para no cargar
 /// la memoria del teléfono con fotos a resolución completa.
+/// Imagen incluida en la app (`assaets/…`) o descargada del servidor (`https://…`, contenido de la API).
+/// Las de red quedan en la caché de imágenes de Flutter mientras la app está abierta.
+ImageProvider runaImageProvider(String source, {int? cacheWidth}) {
+  final isRemote =
+      source.startsWith('http://') || source.startsWith('https://');
+  final ImageProvider<Object> base = isRemote
+      ? CachedNetworkImageProvider(source) as ImageProvider<Object>
+      : AssetImage(source) as ImageProvider<Object>;
+  return cacheWidth == null
+      ? base
+      : ResizeImage(base, width: cacheWidth, policy: ResizeImagePolicy.fit);
+}
+
 class RunaImage extends StatelessWidget {
   const RunaImage({
     super.key,
@@ -1371,14 +1520,14 @@ class RunaImage extends StatelessWidget {
   Widget build(BuildContext context) {
     if (asset.isEmpty) return _placeholder();
     final dpr = MediaQuery.maybeDevicePixelRatioOf(context) ?? 2;
-    final cache = decodeWidth ?? (width != null && width!.isFinite ? (width! * dpr).round() : 900);
-    final image = Image.asset(
-      asset,
+    final cache = decodeWidth ??
+        (width != null && width!.isFinite ? (width! * dpr).round() : 900);
+    final image = Image(
+      image: runaImageProvider(asset, cacheWidth: cache),
       width: width,
       height: height,
       fit: fit,
       alignment: alignment,
-      cacheWidth: cache,
       semanticLabel: semanticLabel,
       excludeFromSemantics: semanticLabel == null,
       gaplessPlayback: true,
@@ -1402,17 +1551,24 @@ class RunaImage extends StatelessWidget {
       width: width,
       height: height,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(colors: [RunaColors.ink, Color(0xff3a2c00)]),
+        gradient:
+            const LinearGradient(colors: [RunaColors.ink, Color(0xff3a2c00)]),
         borderRadius: radius > 0 ? BorderRadius.circular(radius) : null,
       ),
       alignment: Alignment.center,
-      child: const Text('RF', style: TextStyle(fontFamily: kHeroFont, fontSize: 28, color: RunaColors.gold)),
+      child: const Text('RF',
+          style: TextStyle(
+              fontFamily: kHeroFont, fontSize: 28, color: RunaColors.gold)),
     );
   }
 }
 
 class PhotoTile extends StatelessWidget {
-  const PhotoTile({super.key, required this.photo, required this.favorite, required this.onTap});
+  const PhotoTile(
+      {super.key,
+      required this.photo,
+      required this.favorite,
+      required this.onTap});
 
   final Photo photo;
   final bool favorite;
@@ -1428,7 +1584,7 @@ class PhotoTile extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Hero(tag: photo.id, child: RunaImage(asset: photo.asset, decodeWidth: 360)),
+            RunaImage(asset: photo.thumb, decodeWidth: 360),
             if (favorite)
               const Positioned(
                 right: 6,
@@ -1436,7 +1592,8 @@ class PhotoTile extends StatelessWidget {
                 child: CircleAvatar(
                   radius: 13,
                   backgroundColor: Color(0xcc0d0900),
-                  child: Icon(CupertinoIcons.heart_fill, size: 15, color: RunaColors.gold),
+                  child: Icon(CupertinoIcons.heart_fill,
+                      size: 15, color: RunaColors.gold),
                 ),
               ),
             Material(
@@ -1478,7 +1635,8 @@ class FavoriteButton extends StatelessWidget {
       visualDensity: VisualDensity.compact,
       icon: AnimatedSwitcher(
         duration: const Duration(milliseconds: 200),
-        transitionBuilder: (child, animation) => ScaleTransition(scale: animation, child: child),
+        transitionBuilder: (child, animation) =>
+            ScaleTransition(scale: animation, child: child),
         child: Icon(
           active ? CupertinoIcons.heart_fill : CupertinoIcons.heart,
           key: ValueKey(active),
@@ -1525,13 +1683,19 @@ class EmptyState extends StatelessWidget {
           Container(
             width: 56,
             height: 56,
-            decoration: BoxDecoration(color: RunaColors.goldSoft, borderRadius: BorderRadius.circular(16)),
+            decoration: BoxDecoration(
+                color: RunaColors.goldSoft,
+                borderRadius: BorderRadius.circular(16)),
             child: Icon(icon, color: RunaColors.goldText, size: 28),
           ),
           const SizedBox(height: 14),
-          Text(title.toUpperCase(), textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleMedium),
+          Text(title.toUpperCase(),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium),
           const SizedBox(height: 6),
-          Text(message, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyMedium),
+          Text(message,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodyMedium),
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(height: 16),
             CutButton(label: actionLabel!, onPressed: onAction),
@@ -1580,7 +1744,9 @@ class SourceBadge extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Icon(
-          origin.isLive ? CupertinoIcons.cloud : CupertinoIcons.checkmark_circle,
+          origin.isLive
+              ? CupertinoIcons.cloud
+              : CupertinoIcons.checkmark_circle,
           size: 15,
           color: RunaColors.faint,
         ),
@@ -1611,6 +1777,7 @@ class BrandFooter extends StatelessWidget {
           image: AssetImage('assaets/runa/web/runa-footer-m.jpg'),
           fit: BoxFit.cover,
           alignment: Alignment.bottomCenter,
+          colorFilter: ColorFilter.mode(Color(0xd90a0907), BlendMode.srcATop),
         ),
       ),
       child: Column(
@@ -1624,7 +1791,7 @@ class BrandFooter extends StatelessWidget {
               fontFamily: kDisplayFont,
               fontWeight: FontWeight.w700,
               fontSize: 12.5,
-              letterSpacing: 1.6,
+              letterSpacing: 0.6,
               color: RunaColors.muted,
             ),
           ),
@@ -1646,9 +1813,11 @@ class SkeletonBox extends StatefulWidget {
   State<SkeletonBox> createState() => _SkeletonBoxState();
 }
 
-class _SkeletonBoxState extends State<SkeletonBox> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1100))..repeat(reverse: true);
+class _SkeletonBoxState extends State<SkeletonBox>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+      vsync: this, duration: const Duration(milliseconds: 1100))
+    ..repeat(reverse: true);
 
   @override
   void dispose() {
@@ -1662,7 +1831,9 @@ class _SkeletonBoxState extends State<SkeletonBox> with SingleTickerProviderStat
       opacity: Tween(begin: 0.45, end: 1.0).animate(_controller),
       child: Container(
         height: widget.height,
-        decoration: BoxDecoration(color: RunaColors.line, borderRadius: BorderRadius.circular(widget.radius)),
+        decoration: BoxDecoration(
+            color: RunaColors.line,
+            borderRadius: BorderRadius.circular(widget.radius)),
       ),
     );
   }
@@ -1678,7 +1849,9 @@ void showRunaSnack(BuildContext context, String message, {bool error = false}) {
         content: Row(
           children: [
             Icon(
-              error ? CupertinoIcons.exclamationmark_circle : CupertinoIcons.checkmark_circle,
+              error
+                  ? CupertinoIcons.exclamationmark_circle
+                  : CupertinoIcons.checkmark_circle,
               color: error ? const Color(0xffff8a80) : RunaColors.gold,
               size: 20,
             ),

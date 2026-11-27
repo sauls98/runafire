@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
+import 'token_vault.dart';
 
 /// Sesión del jugador en el teléfono.
 class AccountSession {
@@ -13,7 +14,13 @@ class AccountSession {
     this.demo = true,
     this.email = '',
     this.photoUrl,
+    this.apiToken = '',
   });
+
+  /// Token Bearer de la API de Runa Fire (vacío = sesión solo en el teléfono).
+  final String apiToken;
+
+  bool get connected => apiToken.isNotEmpty;
 
   /// Código de inscripción o usuario con el que ingresó.
   final String code;
@@ -44,12 +51,22 @@ class AccountSession {
   /// `true` mientras el ingreso no esté validado por la API.
   final bool demo;
 
+  AccountSession copyWith({String? displayName, String? apiToken}) => AccountSession(
+        code: code,
+        displayName: displayName ?? this.displayName,
+        demo: demo,
+        email: email,
+        photoUrl: photoUrl,
+        apiToken: apiToken ?? this.apiToken,
+      );
+
   Map<String, Object?> toJson() => {
         'codigo': code,
         'nombre': displayName,
         'demo': demo,
         'correo': email,
         if (photoUrl != null) 'foto': photoUrl,
+        if (apiToken.isNotEmpty) 'token': apiToken,
       };
 
   static AccountSession? tryParse(Object? raw) {
@@ -63,6 +80,7 @@ class AccountSession {
       demo: raw['demo'] != false,
       email: raw['correo'] is String ? raw['correo'] as String : '',
       photoUrl: raw['foto'] is String ? raw['foto'] as String : null,
+      apiToken: raw['token'] is String ? raw['token'] as String : '',
     );
   }
 }
@@ -126,7 +144,9 @@ class PlayerProfile {
 /// `SharedPreferences` está marcado con `API:` y el endpoint previsto. Al
 /// conectar la web se mantiene esta caché como respaldo sin conexión.
 class AccountStore extends ChangeNotifier {
-  AccountStore({SharedPreferences? preferences}) : _prefs = preferences;
+  AccountStore({SharedPreferences? preferences, TokenVault? vault})
+      : _prefs = preferences,
+        _vault = vault ?? TokenVault();
 
   static const sessionKey = 'runa.account.session';
   static const registrationsKey = 'runa.account.registrations';
@@ -134,16 +154,26 @@ class AccountStore extends ChangeNotifier {
   static const chatKey = 'runa.account.support.chat';
   static const welcomeKey = 'runa.account.welcome.seen';
   static const profilesKey = 'runa.account.profiles';
+  static const remoteRegistrationsKey = 'runa.account.registrations.remote';
+  static const customNamesKey = 'runa.account.names';
 
   SharedPreferences? _prefs;
+  final TokenVault _vault;
+
+  /// Nombre elegido por el jugador para cada cuenta (no se pisa con el de Gmail).
+  final Map<String, String> _customNames = {};
   AccountSession? _session;
   final List<Registration> _registrations = [];
   final Set<String> _readNotices = <String>{};
   final List<ChatMessage> _chat = [];
   bool _welcomeSeen = false;
   final Map<String, PlayerProfile> _profiles = {};
+  final List<Registration> _remote = [];
 
   AccountSession? get session => _session;
+
+  /// Inscripciones de la cuenta según el servidor (última copia guardada en el teléfono).
+  List<Registration> get remoteRegistrations => List.unmodifiable(_remote);
   bool get signedIn => _session != null;
   bool get welcomeSeen => _welcomeSeen;
   List<Registration> get localRegistrations => List.unmodifiable(_registrations);
@@ -158,7 +188,30 @@ class AccountStore extends ChangeNotifier {
     try {
       _prefs ??= await SharedPreferences.getInstance();
       final prefs = _prefs!;
+      final names = _decode(prefs.getString(customNamesKey));
+      _customNames.clear();
+      if (names is Map) {
+        names.forEach((k, v) {
+          if (k is String && v is String && v.trim().isNotEmpty) _customNames[k] = v.trim();
+        });
+      }
       _session = AccountSession.tryParse(_decode(prefs.getString(sessionKey)));
+      if (_session != null) {
+        if (_session!.apiToken.isEmpty) {
+          // El token vive en el almacenamiento cifrado.
+          final token = await _readVault();
+          if (token != null && token.isNotEmpty) _session = _session!.copyWith(apiToken: token);
+        } else {
+          // Sesión de una versión anterior con el token en texto plano: se migra.
+          await _persistSession(_session!, prefs);
+        }
+      }
+      // Las sesiones sin validar en el servidor (cuenta de prueba o solo en el
+      // teléfono, de versiones anteriores) ya no son válidas: se pide ingresar de nuevo.
+      if (_session != null && !_session!.connected) {
+        _session = null;
+        await prefs.remove(sessionKey);
+      }
       _welcomeSeen = prefs.getBool(welcomeKey) ?? false;
       _readNotices
         ..clear()
@@ -173,6 +226,11 @@ class AccountStore extends ChangeNotifier {
         ..addAll(_decodeList(prefs.getString(chatKey))
             .map(ChatMessage.tryParse)
             .whereType<ChatMessage>());
+      _remote
+        ..clear()
+        ..addAll(_decodeList(prefs.getString(remoteRegistrationsKey))
+            .map(Registration.tryParse)
+            .whereType<Registration>());
       _profiles.clear();
       final profiles = _decode(prefs.getString(profilesKey));
       if (profiles is Map) {
@@ -189,50 +247,125 @@ class AccountStore extends ChangeNotifier {
 
   // --- Sesión ---------------------------------------------------------------
 
-  /// API: `POST /api/app/login` → token + perfil. Hoy acepta cualquier código
-  /// y lo marca como sesión de demostración.
-  Future<AccountSession> signIn({required String code, String? name}) async {
-    final session = AccountSession(
-      code: code.trim().toUpperCase(),
-      displayName: (name ?? '').trim().isEmpty ? code.trim().toUpperCase() : name!.trim(),
-    );
-    _session = session;
-    _welcomeSeen = true;
-    await _write((prefs) async {
-      await prefs.setString(sessionKey, jsonEncode(session.toJson()));
-      return prefs.setBool(welcomeKey, true);
-    });
-    notifyListeners();
-    return session;
-  }
-
   /// Sesión con Gmail. API: `POST /api/app/login/google` con el id_token
   /// para vincular las inscripciones del jugador a su correo.
   Future<AccountSession> signInWithGoogle({
     required String email,
     required String name,
     String? photoUrl,
+    required String apiToken,
   }) async {
+    assert(apiToken.isNotEmpty, 'La sesión debe estar validada por la API.');
+    final custom = _customNames[email.toLowerCase()];
     final session = AccountSession(
       code: email.toLowerCase(),
-      displayName: name,
+      displayName: custom ?? name,
       email: email.toLowerCase(),
       photoUrl: photoUrl,
-      demo: true,
+      demo: apiToken.isEmpty,
+      apiToken: apiToken,
     );
     _session = session;
     _welcomeSeen = true;
     await _write((prefs) async {
-      await prefs.setString(sessionKey, jsonEncode(session.toJson()));
+      await _persistSession(session, prefs);
       return prefs.setBool(welcomeKey, true);
     });
     notifyListeners();
     return session;
   }
 
+  /// `true` si el jugador cambió el nombre que vino de Gmail.
+  bool get hasCustomName => _session != null && _customNames.containsKey(_session!.key);
+
+  /// Cambia el nombre que se muestra en la app. Vacío = volver al de la cuenta.
+  Future<void> renameDisplay(String name, {String? fallback}) async {
+    final session = _session;
+    if (session == null) return;
+    final clean = name.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (clean.isEmpty) {
+      _customNames.remove(session.key);
+      if (fallback != null && fallback.trim().isNotEmpty) _session = session.copyWith(displayName: fallback.trim());
+    } else {
+      _customNames[session.key] = clean;
+      _session = session.copyWith(displayName: clean);
+    }
+    await _write((prefs) async {
+      await prefs.setString(customNamesKey, jsonEncode(_customNames));
+      return _persistSession(_session!, prefs);
+    });
+    notifyListeners();
+  }
+
+  /// Guarda la sesión: el token va cifrado y el resto en `SharedPreferences`.
+  /// Si el cifrado no está disponible, se conserva el token como antes.
+  Future<bool> _persistSession(AccountSession session, SharedPreferences prefs) async {
+    var json = session.toJson();
+    if (session.apiToken.isNotEmpty) {
+      try {
+        await _vault.write(session.apiToken);
+        json = Map.of(json)..remove('token');
+      } catch (_) {
+        // Sin almacenamiento cifrado: se guarda junto a la sesión.
+      }
+    }
+    return prefs.setString(sessionKey, jsonEncode(json));
+  }
+
+  Future<String?> _readVault() async {
+    try {
+      return await _vault.read();
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> _clearVault() async {
+    try {
+      await _vault.clear();
+    } catch (_) {}
+  }
+
   Future<void> signOut() async {
     _session = null;
-    await _write((prefs) => prefs.remove(sessionKey));
+    _remote.clear();
+    await _clearVault();
+    await _write((prefs) async {
+      await prefs.remove(remoteRegistrationsKey);
+      return prefs.remove(sessionKey);
+    });
+    notifyListeners();
+  }
+
+  /// Guarda las inscripciones que el servidor tiene vinculadas a la cuenta.
+  Future<void> setRemoteRegistrations(List<Registration> registrations) async {
+    _remote
+      ..clear()
+      ..addAll(registrations);
+    await _write((prefs) => prefs.setString(
+          remoteRegistrationsKey,
+          jsonEncode(_remote.map((r) => r.toJson()).toList()),
+        ));
+    notifyListeners();
+  }
+
+  /// Completa el perfil con lo que el servidor tiene guardado, sin pisar lo escrito en el teléfono.
+  Future<void> mergeServerProfile(Map<String, Object?> data) async {
+    final session = _session;
+    if (session == null) return;
+    String text(Object? v) => v == null ? '' : v.toString();
+    final current = _profiles[session.key];
+    final gameId = text(data['id_juego']);
+    if (current != null && current.linked) return;
+    if (gameId.isEmpty) return;
+    _profiles[session.key] = PlayerProfile(
+      gameId: gameId,
+      nickname: text(data['apodo']),
+      canton: text(data['canton']),
+      phone: text(data['telefono']),
+      linkedAt: DateTime.now(),
+    );
+    await _persistProfiles();
     notifyListeners();
   }
 
@@ -274,11 +407,14 @@ class AccountStore extends ChangeNotifier {
     final session = _session;
     if (session != null) _profiles.remove(session.key);
     _registrations.clear();
+    _remote.clear();
     _chat.clear();
     _readNotices.clear();
     _session = null;
+    await _clearVault();
     await _write((prefs) async {
       await prefs.remove(sessionKey);
+      await prefs.remove(remoteRegistrationsKey);
       await prefs.remove(registrationsKey);
       await prefs.remove(chatKey);
       await prefs.remove(readNoticesKey);
@@ -354,8 +490,7 @@ class AccountStore extends ChangeNotifier {
 
   // --- Soporte ---------------------------------------------------------------
 
-  /// API: `POST /api/app/soporte/mensajes` y escucha de respuestas (FCM o
-  /// sondeo cada pocos minutos). Hoy responde un mensaje automático.
+  /// Sin sesión el chat queda en el teléfono; con sesión se sincroniza con el servidor (`/yo/mensajes`).
   Future<void> sendSupportMessage(String text) async {
     final clean = text.trim();
     if (clean.isEmpty) return;
@@ -366,6 +501,15 @@ class AccountStore extends ChangeNotifier {
 
   Future<void> addSupportReply(String text, {bool automatic = true}) async {
     _chat.add(ChatMessage(text: text, fromUser: false, at: DateTime.now(), automatic: automatic));
+    await _persistChat();
+    notifyListeners();
+  }
+
+  /// Reemplaza el chat por la conversación guardada en el servidor.
+  Future<void> replaceChat(List<ChatMessage> messages) async {
+    _chat
+      ..clear()
+      ..addAll(messages);
     await _persistChat();
     notifyListeners();
   }

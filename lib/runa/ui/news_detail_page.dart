@@ -67,7 +67,7 @@ class NewsDetailPage extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  Text(item.title.toUpperCase(), style: Theme.of(context).textTheme.headlineSmall),
+                  Text(item.title, style: Theme.of(context).textTheme.headlineSmall),
                   const SizedBox(height: 6),
                   Container(width: 56, height: 4, color: RunaColors.gold),
                   const SizedBox(height: 16),
