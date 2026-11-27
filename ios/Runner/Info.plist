@@ -2,6 +2,9 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<!-- Solo cifrado estándar (HTTPS): exento de la declaración de exportación de Apple. -->
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>GIDClientID</key>
 	<string>39633429868-djbcr3h9vj9cmvslr4geeaejhhi18m9j.apps.googleusercontent.com</string>
 	<key>GIDServerClientID</key>
