@@ -71,6 +71,9 @@ flutter_launcher_icons:
   android: "launcher_icon"
   ios: true
   image_path: "assaets/icon1.png"
+  # Apple rechaza íconos con transparencia: fondo del tema oscuro de la app.
+  remove_alpha_ios: true
+  background_color_ios: "#0a0907"
 
   # The "flutter_lints" package below contains a set of recommended lints to
   # encourage good coding practices. The lint set provided by the package is
