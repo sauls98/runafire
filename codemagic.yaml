@@ -16,9 +16,10 @@ workflows:
       vars:
         # Apple ID numérico de la app en App Store Connect (Información de la app).
         APP_STORE_APPLE_ID: 6840049776
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: com.runafire.app
+      groups:
+        # Grupo creado en Codemagic (app → Environment variables) con la variable secreta
+        # CERTIFICATE_PRIVATE_KEY: llave RSA con la que se crea/reutiliza el certificado de distribución.
+        - runa_fire_firma
     triggering:
       events:
         - tag
@@ -29,8 +30,12 @@ workflows:
         script: flutter pub get
       - name: Pods de iOS
         script: cd ios && pod install --repo-update
-      - name: Firma de iOS
-        script: xcode-project use-profiles
+      - name: Firma de iOS (certificado y perfil automáticos con la clave de App Store Connect)
+        script: |
+          keychain initialize
+          app-store-connect fetch-signing-files "com.runafire.app" --type IOS_APP_STORE --create
+          keychain add-certificates
+          xcode-project use-profiles
       - name: Compilar IPA firmado
         script: |
           # El número de compilación debe crecer en cada subida a App Store Connect.
