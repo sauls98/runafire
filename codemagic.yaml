@@ -40,10 +40,15 @@ workflows:
           xcode-project use-profiles
       - name: Compilar IPA firmado
         script: |
-          # El número de compilación debe crecer en cada subida a App Store Connect.
-          LATEST=$(app-store-connect get-latest-app-store-build-number "$APP_STORE_APPLE_ID" 2>/dev/null || echo 0)
+          # El número de compilación debe crecer en cada subida: se toma el mayor entre TestFlight,
+          # la App Store y el contador de Codemagic, y se le suma 1.
+          TF=$(app-store-connect get-latest-testflight-build-number "$APP_STORE_APPLE_ID" 2>/dev/null | tail -1 | tr -dc '0-9')
+          AS=$(app-store-connect get-latest-app-store-build-number "$APP_STORE_APPLE_ID" 2>/dev/null | tail -1 | tr -dc '0-9')
+          LATEST=$(printf '%s\n' "${TF:-0}" "${AS:-0}" "${BUILD_NUMBER:-0}" | sort -n | tail -1)
+          NEXT=$((LATEST + 1))
+          echo "TestFlight=${TF:-?} AppStore=${AS:-?} Codemagic=${BUILD_NUMBER:-?} -> build $NEXT"
           flutter build ipa --release \
-            --build-number=$((LATEST + 1)) \
+            --build-number=$NEXT \
             --export-options-plist=/Users/builder/export_options.plist
     artifacts:
       - build/ios/ipa/*.ipa
