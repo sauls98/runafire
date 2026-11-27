@@ -169,7 +169,19 @@ class EventItem {
   final String fee;
   final List<String> rules;
 
-  bool get registrationOpen => window == RegistrationWindow.open && !isPast;
+  /// Lo decide el servidor (`inscripciones: abiertas`) y la fecha de cierre; la fecha del evento no cuenta
+  /// (una edición en curso puede haber empezado y seguir con inscripciones abiertas).
+  bool get registrationOpen {
+    if (window != RegistrationWindow.open) return false;
+    final closes = closesOn;
+    if (closes != null) return !closes.isBefore(_today());
+    return !isPast;
+  }
+
+  static DateTime _today() {
+    final now = DateTime.now();
+    return DateTime(now.year, now.month, now.day);
+  }
 
   double? get occupancy {
     final total = slots;
@@ -203,9 +215,9 @@ class EventItem {
   bool get isPast {
     final day = date;
     if (day == null) return false;
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    return day.isBefore(today);
+    // Con inscripciones abiertas el evento sigue vigente aunque su fecha de inicio ya pasó.
+    if (closesOn != null && registrationOpen) return false;
+    return day.isBefore(_today());
   }
 
   bool get isToday {
