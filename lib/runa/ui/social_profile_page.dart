@@ -103,7 +103,7 @@ class _MySocialProfilePageState extends State<MySocialProfilePage> {
         _tiktok.text = p.tiktok ?? '';
         _instagram.text = p.instagram ?? '';
         _accountVerified = p.accountVerified;
-        _canDate = p.canDate;
+        _canDate = kDatingFeature && p.canDate;
         _status.text = p.status;
         _weapon.text = p.weapon;
         _style = p.style;

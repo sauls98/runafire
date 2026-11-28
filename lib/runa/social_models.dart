@@ -1,6 +1,9 @@
 /// Mini red social de la app (API privada): amigos, perfiles, mensajes, notificaciones y reacciones.
 library;
 
+/// Modo citas desactivado en la app (App Store: edad 16+, igual que el torneo). Para volver a mostrarlo: true.
+const kDatingFeature = false;
+
 String _s(Object? v) => v == null ? '' : v.toString().replaceAll(RegExp('[\u3164\u115F\u1160\uFFA0\u2800]'), ' ').trim();
 int _i(Object? v) => v is num ? v.toInt() : int.tryParse(_s(v)) ?? 0;
 List<Map<String, Object?>> _maps(Object? v) =>

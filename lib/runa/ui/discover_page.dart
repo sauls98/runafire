@@ -59,7 +59,7 @@ class _DiscoverViewState extends State<DiscoverView> {
       final prefs = await api.discoverPrefs(_token);
       try {
         final me = (await api.mySocialProfile(_token)).profile;
-        _canDate = me.canDate && (me.datingEnabled ?? false);
+        _canDate = kDatingFeature && me.canDate && (me.datingEnabled ?? false);
         if (!_canDate) _dating = false;
       } on RunaApiException {
         // Sin perfil: sigue en modo gamer.
