@@ -115,6 +115,20 @@ class RunaApi {
     return ApiLogin(token: token, profile: _map(data['jugador']));
   }
 
+  /// «Iniciar sesión con Apple»: devuelve la sesión y el correo/nombre de la cuenta en el servidor.
+  Future<({ApiLogin login, String email, String name})> loginWithApple(String identityToken, {String name = '', String email = '', String device = 'app-ios'}) async {
+    final data = await _json('POST', '/auth/apple', body: {
+      'identity_token': identityToken,
+      if (name.isNotEmpty) 'nombre': name,
+      if (email.isNotEmpty) 'correo': email,
+      'dispositivo': device,
+    });
+    final token = (data['token'] ?? '').toString();
+    if (token.isEmpty) throw const RunaApiException('El servidor no entregó la sesión.');
+    final account = _map(data['cuenta']);
+    return (login: ApiLogin(token: token, profile: _map(data['jugador'])), email: (account['correo'] ?? email).toString(), name: (account['nombre'] ?? name).toString());
+  }
+
   Future<void> logout(String token) async {
     try {
       await _json('POST', '/auth/salir', token: token);

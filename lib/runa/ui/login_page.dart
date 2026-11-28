@@ -5,6 +5,7 @@ import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../apple_auth.dart';
 import '../app_state.dart';
 import '../google_auth.dart';
 import '../models.dart';
@@ -88,6 +89,41 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
         _error = error.message;
       });
     } on GoogleAuthException catch (error) {
+      if (!mounted) return;
+      HapticFeedback.heavyImpact();
+      setState(() {
+        _busy = false;
+        _error = error.message;
+      });
+    }
+  }
+
+  Future<void> _apple() async {
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    final state = RunaScope.of(context);
+    try {
+      final account = await const AppleAuth().signIn();
+      if (!mounted) return;
+      if (account == null) {
+        setState(() => _busy = false);
+        return;
+      }
+      final result = await state.api.loginWithApple(account.identityToken, name: account.name, email: account.email);
+      await state.account.signInWithGoogle(email: result.email, name: result.name.isEmpty ? 'Jugador Runa' : result.name, apiToken: result.login.token);
+      unawaited(state.refreshAccount());
+      if (!mounted) return;
+      _finish((result.name.isEmpty ? 'Jugador' : result.name).split(' ').first);
+    } on RunaApiException catch (error) {
+      if (!mounted) return;
+      HapticFeedback.heavyImpact();
+      setState(() {
+        _busy = false;
+        _error = error.message;
+      });
+    } on AppleAuthException catch (error) {
       if (!mounted) return;
       HapticFeedback.heavyImpact();
       setState(() {
@@ -209,6 +245,10 @@ class _LoginPageState extends State<LoginPage> with SingleTickerProviderStateMix
                                 ),
                               ),
                               const SizedBox(height: 24),
+                              if (const AppleAuth().supported) ...[
+                                _reveal(0.2, _AppleButton(busy: _busy, onPressed: _apple)),
+                                const SizedBox(height: 12),
+                              ],
                               _reveal(0.22, _GoogleButton(busy: _busy, onPressed: _google)),
                               AnimatedSize(
                                 duration: const Duration(milliseconds: 260),
@@ -350,6 +390,46 @@ class _GlassButton extends StatelessWidget {
 }
 
 /// «Continuar con Google»: píldora blanca, como «Iniciar sesión con Apple».
+/// «Continuar con Apple»: botón negro con el logo de Apple (pauta de Apple), solo en iPhone.
+class _AppleButton extends StatelessWidget {
+  const _AppleButton({required this.busy, required this.onPressed});
+
+  final bool busy;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      label: 'Continuar con Apple',
+      child: Pressable(
+        scale: 0.97,
+        onTap: busy
+            ? null
+            : () {
+                HapticFeedback.mediumImpact();
+                onPressed();
+              },
+        child: Container(
+          key: const ValueKey('apple-sign-in'),
+          height: 58,
+          decoration: BoxDecoration(
+            color: Colors.black,
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(color: Colors.white.withOpacity(0.28), width: 0.8),
+          ),
+          alignment: Alignment.center,
+          child: const Row(mainAxisSize: MainAxisSize.min, children: [
+            Text('', style: TextStyle(color: Colors.white, fontSize: 22, height: 1.1)),
+            SizedBox(width: 10),
+            Text('Continuar con Apple', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600, letterSpacing: -0.3)),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
 class _GoogleButton extends StatelessWidget {
   const _GoogleButton({required this.busy, required this.onPressed});
 
