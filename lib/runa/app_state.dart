@@ -106,7 +106,7 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
   bool updateRequired = false;
   String updateUrl = '';
   String? _syncVersion;
-  Duration _pollEvery = const Duration(seconds: 30);
+  Duration _pollEvery = const Duration(seconds: 2);
   bool _foreground = true;
   bool _syncing = false;
 
@@ -146,8 +146,8 @@ class AppState extends ChangeNotifier with WidgetsBindingObserver {
     _activityTimer?.cancel();
     if (!autoSync || !api.enabled || !_foreground) return;
     _syncTimer = Timer.periodic(_pollEvery, (_) => syncNow());
-    // Solicitudes de amistad, mensajes y avisos: cada 20 s con la app abierta (insignias del dock).
-    _activityTimer = Timer.periodic(const Duration(seconds: 20), (_) => refreshActivity());
+    // Solicitudes de amistad, mensajes y avisos: cada 5 s con la app abierta (insignias del dock).
+    _activityTimer = Timer.periodic(const Duration(seconds: 5), (_) => refreshActivity());
     unawaited(refreshActivity());
   }
 

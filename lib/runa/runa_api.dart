@@ -93,11 +93,11 @@ class RunaApi {
 
   Future<SyncStatus> status() async {
     final data = await _json('GET', '/estado');
-    final seconds = (data['consultar_cada'] as num?)?.toInt() ?? 30;
+    final seconds = (data['consultar_cada'] as num?)?.toInt() ?? 2;
     final app = _map(data['app']);
     return SyncStatus(
       version: (data['version'] ?? '').toString(),
-      pollEvery: Duration(seconds: seconds.clamp(10, 600)),
+      pollEvery: Duration(seconds: seconds.clamp(2, 600)),
       minAppVersion: (app['version_minima'] ?? '').toString(),
       // Cada teléfono abre su tienda; «enlace» es el de Android (servidores anteriores).
       appUrl: () {
