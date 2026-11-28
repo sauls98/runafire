@@ -168,7 +168,15 @@ class _SquadsPageState extends State<SquadsPage> {
                     ),
                   if (overview.squads.where((s) => s.registered).isNotEmpty) ...[
                     const _SectionLabel('Inscritas'),
-                    for (final squad in overview.squads.where((s) => s.registered)) _RegisteredCard(squad: squad),
+                    for (final squad in overview.squads.where((s) => s.registered))
+                      _RegisteredCard(
+                        squad: squad,
+                        onReplace: (member) async {
+                          final done = await showReplaceSheet(context, squad, member);
+                          if (done == true) await _load();
+                        },
+                        onCancelReplace: () => _run(() => RunaScope.of(context).api.cancelSquadReplacement(_token, squad.id), done: 'Cambio cancelado'),
+                      ),
                   ],
                 ],
               ]),
@@ -385,6 +393,14 @@ class _InvitationCard extends StatelessWidget {
   final VoidCallback onAccept;
   final VoidCallback onDecline;
 
+  /// Apodo del jugador al que reemplazaría (invitación a una escuadra ya inscrita).
+  String? get _replacing {
+    final me = squad.members.where((m) => m.isMe && m.replacesId != null).firstOrNull;
+    if (me == null) return null;
+    final out = squad.members.where((m) => m.playerId == me.replacesId).firstOrNull;
+    return out?.nickname ?? 'otro jugador';
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -402,6 +418,11 @@ class _InvitationCard extends StatelessWidget {
                 Text(squad.name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800)),
                 Text('${squad.captainName.isEmpty ? 'Un capitán' : squad.captainName} te invita · ${squad.accepted}/${squad.slots}',
                     style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 13)),
+                if (_replacing case final name?)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text('Escuadra ya inscrita: entrarías en lugar de $name.', style: const TextStyle(color: RunaColors.gold, fontSize: 13, fontWeight: FontWeight.w600)),
+                  ),
               ]),
             ),
           ]),
@@ -656,32 +677,217 @@ class _SquadReadiness extends StatelessWidget {
 }
 
 class _RegisteredCard extends StatelessWidget {
-  const _RegisteredCard({required this.squad});
+  const _RegisteredCard({required this.squad, required this.onReplace, required this.onCancelReplace});
 
   final SquadInfo squad;
+  final ValueChanged<SquadMemberInfo> onReplace;
+  final VoidCallback onCancelReplace;
 
   @override
-  Widget build(BuildContext context) => Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: _gamerCard(),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Row(children: [
-            const _HudIcon(CupertinoIcons.checkmark_seal_fill),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(squad.name, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
-                Text('Inscrita · código ${squad.trackingCode ?? '—'}', style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 13)),
-              ]),
-            ),
-          ]),
-          if (squad.banner != null) ...[
-            const SizedBox(height: 14),
-            _BannerSection(banner: squad.banner!),
-          ],
+  Widget build(BuildContext context) {
+    final changes = squad.changes;
+    final nickOf = {for (final m in squad.members) m.playerId: m.nickname};
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: _gamerCard(),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          const _HudIcon(CupertinoIcons.checkmark_seal_fill),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(squad.name, style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800)),
+              Text('Inscrita · código ${squad.trackingCode ?? '—'}', style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 13)),
+            ]),
+          ),
+          if (changes != null) _StatusChip(label: 'Cambios ${changes.left}/${changes.max}', color: changes.left > 0 ? RunaColors.gold : Colors.white54),
         ]),
-      );
+        const SizedBox(height: 12),
+        for (final member in squad.members.where((m) => m.accepted || m.invited))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Row(children: [
+              _PlayerAvatar(name: member.nickname, photo: member.photo, dim: member.invited),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Flexible(child: Text(member.nickname, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
+                    if (member.isCaptain) ...[const SizedBox(width: 6), const Icon(CupertinoIcons.star_fill, size: 13, color: RunaColors.gold)],
+                  ]),
+                  Text(
+                    member.invited && member.replacesId != null
+                        ? 'Entra por ${nickOf[member.replacesId] ?? 'otro jugador'} · esperando que acepte'
+                        : member.uid,
+                    style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 12),
+                  ),
+                ]),
+              ),
+              if (squad.amCaptain && member.accepted && !member.isCaptain && (changes?.canChange ?? false))
+                TextButton.icon(
+                  key: ValueKey('replace-${member.playerId}'),
+                  onPressed: () => onReplace(member),
+                  icon: const Icon(CupertinoIcons.arrow_2_squarepath, size: 16, color: RunaColors.gold),
+                  label: const Text('Cambiar', style: TextStyle(color: RunaColors.gold, fontWeight: FontWeight.w700)),
+                )
+              else if (member.invited)
+                const _StatusChip(label: 'Invitado', color: Color(0xffffcf4a)),
+            ]),
+          ),
+        if (changes != null && squad.amCaptain) ...[
+          Text(changes.note, style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 12, height: 1.3)),
+          if (changes.waiting)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(onPressed: onCancelReplace, child: const Text('Cancelar cambio pendiente', style: TextStyle(color: RunaColors.gold))),
+            ),
+        ],
+        if (squad.banner != null) ...[
+          const SizedBox(height: 14),
+          _BannerSection(banner: squad.banner!),
+        ],
+      ]),
+    );
+  }
+}
+
+Future<bool?> showReplaceSheet(BuildContext context, SquadInfo squad, SquadMemberInfo outgoing) => showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _ReplaceSheet(squad: squad, outgoing: outgoing),
+    );
+
+/// El capitán elige al jugador que entra en lugar de [outgoing]; el cambio se hace cuando el nuevo acepta.
+class _ReplaceSheet extends StatefulWidget {
+  const _ReplaceSheet({required this.squad, required this.outgoing});
+
+  final SquadInfo squad;
+  final SquadMemberInfo outgoing;
+
+  @override
+  State<_ReplaceSheet> createState() => _ReplaceSheetState();
+}
+
+class _ReplaceSheetState extends State<_ReplaceSheet> {
+  final _query = TextEditingController();
+  Timer? _debounce;
+  List<PlayerHit> _hits = const [];
+  bool _searching = false;
+  bool _sending = false;
+  String? _message;
+  PlayerHit? _chosen;
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _query.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String value) {
+    _debounce?.cancel();
+    _debounce = Timer(const Duration(milliseconds: 400), () => _search(value.trim()));
+  }
+
+  Future<void> _search(String value) async {
+    if (value.length < 3) {
+      setState(() {
+        _hits = const [];
+        _message = 'Escribe al menos 3 letras del apodo o el ID de Free Fire.';
+      });
+      return;
+    }
+    final state = RunaScope.of(context);
+    setState(() => _searching = true);
+    try {
+      final result = await state.api.searchPlayers(state.account.session?.apiToken ?? '', value);
+      if (!mounted) return;
+      final inSquad = widget.squad.members.map((m) => m.playerId).toSet();
+      setState(() {
+        _hits = result.players.where((p) => !inSquad.contains(p.id)).toList();
+        _message = _hits.isEmpty ? 'No encontramos jugadores con la app. El que entra debe tener la app, su ID, sus datos y su foto.' : null;
+        _searching = false;
+      });
+    } on RunaApiException catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _message = error.message;
+        _searching = false;
+      });
+    }
+  }
+
+  Future<void> _send() async {
+    final chosen = _chosen;
+    if (chosen == null || _sending) return;
+    final state = RunaScope.of(context);
+    setState(() => _sending = true);
+    try {
+      await state.api.replaceSquadMember(state.account.session?.apiToken ?? '', widget.squad.id, outgoingId: widget.outgoing.playerId, incomingId: chosen.id);
+      HapticFeedback.mediumImpact();
+      if (!mounted) return;
+      showRunaSnack(context, 'Invitamos a ${chosen.nickname}. El cambio se hace cuando acepte.');
+      Navigator.pop(context, true);
+    } on RunaApiException catch (error) {
+      if (mounted) {
+        setState(() => _sending = false);
+        showRunaSnack(context, error.message, error: true);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final left = widget.squad.changes?.left ?? 0;
+    return _sheetFrame(
+      context,
+      title: 'Cambiar a ${widget.outgoing.nickname}',
+      subtitle: 'Elige quién entra en su lugar. Te ${left == 1 ? 'queda 1 cambio' : 'quedan $left cambios'}. '
+          'El cambio se hace cuando el nuevo jugador acepte; si rechaza, no se gasta el cambio.',
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _query,
+            autofocus: true,
+            style: const TextStyle(color: Colors.white),
+            decoration: _darkInput('Apodo o ID de Free Fire', icon: CupertinoIcons.search),
+            onChanged: _onChanged,
+          ),
+          const SizedBox(height: 12),
+          if (_searching) const LinearProgressIndicator(color: RunaColors.gold, backgroundColor: Colors.transparent),
+          if (_message != null) Padding(padding: const EdgeInsets.all(8), child: Text(_message!, style: TextStyle(color: Colors.white.withOpacity(0.65)))),
+          Flexible(
+            child: ListView(shrinkWrap: true, children: [
+              for (final player in _hits)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  onTap: () => setState(() => _chosen = player),
+                  leading: _PlayerAvatar(name: player.nickname, photo: player.photo),
+                  title: Text(player.nickname, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                  subtitle: Text([player.uid, player.canton].where((s) => s.isNotEmpty).join(' · '), style: TextStyle(color: Colors.white.withOpacity(0.6))),
+                  trailing: Icon(
+                    _chosen?.id == player.id ? CupertinoIcons.checkmark_circle_fill : CupertinoIcons.circle,
+                    color: _chosen?.id == player.id ? RunaColors.gold : Colors.white38,
+                    size: 28,
+                  ),
+                ),
+            ]),
+          ),
+          const SizedBox(height: 12),
+          GradientButton(
+            label: _sending ? 'Enviando…' : (_chosen == null ? 'Elige al jugador que entra' : 'Invitar a ${_chosen!.nickname}'),
+            leading: const Icon(CupertinoIcons.arrow_2_squarepath, color: Colors.white),
+            onPressed: _chosen == null || _sending ? null : _send,
+          ),
+          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar', style: TextStyle(color: RunaColors.gold))),
+        ],
+      ),
+    );
+  }
 }
 
 /// Banner oficial de la escuadra: la imagen publicada (toca para verla completa) o en qué paso va.

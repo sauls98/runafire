@@ -15,7 +15,11 @@ class SquadMemberInfo {
     required this.isMe,
     this.photo,
     this.hasPlayerPhoto = false,
+    this.replacesId,
   });
+
+  /// Invitación de reemplazo: id del jugador al que este reemplazaría al aceptar.
+  final int? replacesId;
 
   final int playerId;
   final String nickname;
@@ -47,6 +51,7 @@ class SquadMemberInfo {
         isMe: raw['soy_yo'] == true,
         photo: raw['foto'] is String ? raw['foto'] as String : null,
         hasPlayerPhoto: raw['tiene_foto'] == true,
+        replacesId: (raw['reemplaza_a'] as num?)?.toInt(),
       );
 }
 
@@ -83,7 +88,11 @@ class SquadInfo {
     this.captainName = '',
     this.trackingCode,
     this.banner,
+    this.changes,
   });
+
+  /// Reemplazos de una escuadra ya inscrita (null mientras se arma).
+  final SquadChanges? changes;
 
   /// Banner oficial de la escuadra (null hasta que la inscripción tiene equipo).
   final SquadBanner? banner;
@@ -120,6 +129,7 @@ class SquadInfo {
       canInvite: raw['puede_invitar'] == true,
       captainName: _s(raw['capitan']),
       trackingCode: registration is Map ? _s(registration['codigo']) : null,
+      changes: raw['cambios'] is Map ? SquadChanges.fromJson((raw['cambios'] as Map).cast<String, Object?>()) : null,
       banner: raw['banner'] is Map ? SquadBanner.fromJson((raw['banner'] as Map).cast<String, Object?>()) : null,
       members: [
         for (final m in (raw['integrantes'] is List ? raw['integrantes'] as List : const []).whereType<Map>())
@@ -137,6 +147,27 @@ class SquadInfo {
     final taken = members.where((m) => m.accepted || m.invited).length + pending.length;
     return (slots - taken).clamp(0, slots);
   }
+}
+
+/// Ya inscrita y en revisión, el capitán puede reemplazar hasta [max] jugadores (el nuevo debe aceptar).
+class SquadChanges {
+  const SquadChanges({this.used = 0, this.max = 2, this.left = 0, this.canChange = false, this.waiting = false, this.note = ''});
+
+  final int used;
+  final int max;
+  final int left;
+  final bool canChange;
+  final bool waiting;
+  final String note;
+
+  factory SquadChanges.fromJson(Map<String, Object?> raw) => SquadChanges(
+        used: (raw['usados'] as num?)?.toInt() ?? 0,
+        max: (raw['maximo'] as num?)?.toInt() ?? 2,
+        left: (raw['disponibles'] as num?)?.toInt() ?? 0,
+        canChange: raw['puede'] == true,
+        waiting: raw['en_espera'] == true,
+        note: _s(raw['nota']),
+      );
 }
 
 /// Banner oficial: pendiente → esperando_fotos (el capitán envía fotos) → en_proceso → publicado.

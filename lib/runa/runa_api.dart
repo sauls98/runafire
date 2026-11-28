@@ -583,6 +583,12 @@ class RunaApi {
   Future<void> respondInvitation(String token, int squadId, {required bool accept}) =>
       _json('POST', '/escuadras/$squadId/responder', token: token, body: {'aceptar': accept});
 
+  /// Escuadra inscrita: el capitán invita a [incomingId] para que entre en lugar de [outgoingId].
+  Future<SquadInfo> replaceSquadMember(String token, int squadId, {required int outgoingId, required int incomingId}) async =>
+      SquadInfo.fromJson(_map((await _json('POST', '/escuadras/$squadId/reemplazos', token: token, body: {'sale_id': outgoingId, 'entra_id': incomingId}))['escuadra']));
+
+  Future<void> cancelSquadReplacement(String token, int squadId) => _json('DELETE', '/escuadras/$squadId/reemplazos', token: token);
+
   /// El capitán quita a un jugador o el jugador sale (si sale el capitán, la escuadra se disuelve).
   Future<void> removeFromSquad(String token, int squadId, int playerId) =>
       _json('DELETE', '/escuadras/$squadId/integrantes/$playerId', token: token);
