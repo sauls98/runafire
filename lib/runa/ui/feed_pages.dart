@@ -1003,6 +1003,9 @@ class _ComposerPageState extends State<ComposerPage> {
   VideoPlayerController? _preview;
   late bool _story = widget.story;
   MusicTrack? _music;
+
+  /// Segundo de la canción desde el que suena la historia (se eligen 20 s).
+  int _musicStart = 0;
   double _progress = 0;
   bool _busy = false;
 
@@ -1125,7 +1128,15 @@ class _ComposerPageState extends State<ComposerPage> {
         return;
       }
       final picked = await showModalBottomSheet<MusicTrack>(context: context, isScrollControlled: true, builder: (_) => _MusicSheet(tracks: tracks));
-      if (picked != null && mounted) setState(() => _music = picked);
+      if (picked == null || !mounted) return;
+      // Elegir qué 20 segundos de la canción suenan.
+      final start = await showModalBottomSheet<int>(context: context, isScrollControlled: true, isDismissible: false, builder: (_) => MusicTrimSheet(track: picked));
+      if (start != null && mounted) {
+        setState(() {
+          _music = picked;
+          _musicStart = start;
+        });
+      }
     } on RunaApiException catch (error) {
       if (mounted) showRunaSnack(context, error.message, error: true);
     }
@@ -1154,7 +1165,7 @@ class _ComposerPageState extends State<ComposerPage> {
           if (mounted) setState(() => _progress = p);
         });
       }
-      final msg = await api.createPost(token, text: _text.text, photo: _photo, story: _story, clipUpload: upload, challengeId: widget.challenge?.id, musicId: _story ? _music?.id : null, poll: poll);
+      final msg = await api.createPost(token, text: _text.text, photo: _photo, story: _story, clipUpload: upload, challengeId: widget.challenge?.id, musicId: _story ? _music?.id : null, musicStart: _musicStart, poll: poll);
       if (!mounted) return;
       showRunaSnack(context, msg);
       if (widget.challenge != null) celebrate(context);
@@ -1230,7 +1241,7 @@ class _ComposerPageState extends State<ComposerPage> {
             OutlinedButton.icon(key: const ValueKey('add-clip'), onPressed: _busy ? null : () => _pickClip(ImageSource.gallery), icon: const Icon(CupertinoIcons.film), label: const Text('Clip (galería)')),
             OutlinedButton.icon(onPressed: _busy ? null : () => _pickClip(ImageSource.camera), icon: const Icon(CupertinoIcons.videocam_fill), label: const Text('Grabar clip')),
           ],
-          if (_story) OutlinedButton.icon(key: const ValueKey('add-music'), onPressed: _busy ? null : _pickMusic, icon: const Icon(CupertinoIcons.music_note_2), label: Text(_music == null ? 'Música' : _music!.label)),
+          if (_story) OutlinedButton.icon(key: const ValueKey('add-music'), onPressed: _busy ? null : _pickMusic, icon: const Icon(CupertinoIcons.music_note_2), label: Text(_music == null ? 'Música' : '${_music!.label} · desde ${formatClock(_musicStart)}')),
           OutlinedButton.icon(key: const ValueKey('add-mention'), onPressed: _busy ? null : _mention, icon: const Icon(CupertinoIcons.at), label: const Text('Etiquetar')),
           if (!_story && _poll.isEmpty) OutlinedButton.icon(key: const ValueKey('add-poll'), onPressed: _busy ? null : _togglePoll, icon: const Icon(CupertinoIcons.chart_bar_alt_fill), label: const Text('Encuesta')),
         ]),
@@ -1308,6 +1319,116 @@ class _MusicSheetState extends State<_MusicSheet> {
           ),
         ]),
       );
+}
+
+/// Segundos que dura cada historia (foto, texto y el fragmento de música).
+const kStorySeconds = 20;
+
+String formatClock(int seconds) => '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
+
+/// Elige qué [kStorySeconds] segundos de la canción suenan en la historia: barra para mover el inicio y escucha en bucle.
+class MusicTrimSheet extends StatefulWidget {
+  const MusicTrimSheet({super.key, required this.track});
+
+  final MusicTrack track;
+
+  @override
+  State<MusicTrimSheet> createState() => _MusicTrimSheetState();
+}
+
+class _MusicTrimSheetState extends State<MusicTrimSheet> {
+  VideoPlayerController? _player;
+  int _start = 0;
+  int _length = 0;
+  bool _ready = false;
+
+  int get _maxStart => (_length - kStorySeconds).clamp(0, 1 << 30);
+
+  @override
+  void initState() {
+    super.initState();
+    _length = widget.track.duration ?? 0;
+    final p = VideoPlayerController.networkUrl(Uri.parse(widget.track.url));
+    _player = p;
+    p.initialize().then((_) {
+      if (!mounted) return;
+      setState(() {
+        if (p.value.duration.inSeconds > 0) _length = p.value.duration.inSeconds;
+        _ready = true;
+      });
+      p.addListener(_loop);
+      _playFrom(_start);
+    }).catchError((Object _) {
+      if (mounted) setState(() => _ready = true);
+    });
+  }
+
+  /// Repite solo el fragmento elegido.
+  void _loop() {
+    final p = _player;
+    if (p == null || !p.value.isPlaying) return;
+    if (p.value.position.inMilliseconds >= (_start + kStorySeconds) * 1000) _playFrom(_start);
+  }
+
+  Future<void> _playFrom(int second) async {
+    final p = _player;
+    if (p == null || !p.value.isInitialized) return;
+    await p.seekTo(Duration(seconds: second));
+    await p.play();
+  }
+
+  @override
+  void dispose() {
+    _player?.removeListener(_loop);
+    _player?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final end = _length > 0 ? (_start + kStorySeconds).clamp(0, _length) : _start + kStorySeconds;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          const Text('Elige el fragmento', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Text(widget.track.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+          const SizedBox(height: 4),
+          Text('Mueve la barra: suenan $kStorySeconds segundos, de ${formatClock(_start)} a ${formatClock(end)}.', style: const TextStyle(fontSize: 13)),
+          const SizedBox(height: 12),
+          if (!_ready)
+            const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator()))
+          else if (_maxStart == 0)
+            const Text('La canción es corta: suena completa.', style: TextStyle(fontSize: 13))
+          else
+            Slider(
+              key: const ValueKey('music-trim'),
+              value: _start.toDouble(),
+              min: 0,
+              max: _maxStart.toDouble(),
+              divisions: _maxStart,
+              label: formatClock(_start),
+              activeColor: RunaColors.gold,
+              onChanged: (v) => setState(() => _start = v.round()),
+              onChangeEnd: (v) => _playFrom(v.round()),
+            ),
+          if (_ready && _maxStart > 0)
+            Row(children: [
+              Text(formatClock(0), style: const TextStyle(fontSize: 12)),
+              const Spacer(),
+              Text(formatClock(_length), style: const TextStyle(fontSize: 12)),
+            ]),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: OutlinedButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar'))),
+            const SizedBox(width: 10),
+            Expanded(child: FilledButton(key: const ValueKey('music-trim-done'), onPressed: () => Navigator.pop(context, _start), child: const Text('Usar este fragmento'))),
+          ]),
+        ]),
+      ),
+    );
+  }
 }
 
 // =====================================================================================================================
@@ -1400,7 +1521,7 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
     _timer = Timer.periodic(const Duration(milliseconds: 100), (_) {
       if (_hold || !mounted) return;
       setState(() => _elapsed += 0.1);
-      if (_elapsed >= 7) _next();
+      if (_elapsed >= kStorySeconds) _next();
     });
   }
 
@@ -1553,7 +1674,7 @@ class _StoryViewerPageState extends State<StoryViewerPage> {
                         margin: const EdgeInsets.symmetric(horizontal: 2),
                         decoration: BoxDecoration(borderRadius: BorderRadius.circular(2), color: Colors.white24),
                         alignment: Alignment.centerLeft,
-                        child: FractionallySizedBox(widthFactor: i < _item ? 1 : (i == _item ? (_elapsed / 7).clamp(0, 1) : 0), child: Container(color: Colors.white)),
+                        child: FractionallySizedBox(widthFactor: i < _item ? 1 : (i == _item ? (_elapsed / kStorySeconds).clamp(0, 1) : 0), child: Container(color: Colors.white)),
                       ),
                     ),
                 ]),
