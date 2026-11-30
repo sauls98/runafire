@@ -14,7 +14,6 @@ import 'login_page.dart';
 import 'player_photo.dart';
 import 'premium.dart';
 import 'social_plus.dart';
-import 'social_profile_page.dart';
 import 'voice_notes.dart';
 import 'widgets.dart';
 
@@ -99,15 +98,6 @@ class _FriendsPageState extends State<FriendsPage> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 120),
                 children: [
                   Row(children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        key: const ValueKey('my-social-profile'),
-                        onPressed: () => pushPage(context, const MySocialProfilePage()),
-                        icon: const Icon(CupertinoIcons.person_crop_circle_fill),
-                        label: const Text('Editar mi perfil'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
                     Expanded(
                       child: FilledButton.icon(
                         key: const ValueKey('friends-search'),

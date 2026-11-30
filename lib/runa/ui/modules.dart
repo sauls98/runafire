@@ -8,7 +8,6 @@ import 'app_shell.dart';
 import 'discover_page.dart';
 import 'friends_page.dart';
 import 'login_page.dart';
-import 'social_profile_page.dart';
 import 'widgets.dart';
 
 /// Fila de secciones de un módulo (píldoras). Cambia el destino dentro del mismo módulo.
@@ -156,13 +155,6 @@ class MatchPage extends StatelessWidget {
               tooltip: 'Agregar amigos',
               icon: const Icon(CupertinoIcons.person_add_solid, color: Colors.white),
               onPressed: () => showAddFriends(context),
-            ),
-          if (signedIn)
-            IconButton(
-              key: const ValueKey('match-my-profile'),
-              tooltip: 'Editar mi perfil',
-              icon: const Icon(CupertinoIcons.person_crop_circle_fill, color: RunaColors.gold),
-              onPressed: () => pushPage(context, const MySocialProfilePage()),
             ),
           IconButton(
             tooltip: 'Notificaciones',

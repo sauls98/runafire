@@ -740,7 +740,7 @@ class _MyGamerProfileState extends State<MyGamerProfile> {
       onSettings: widget.onSettings,
       onRefresh: _load,
       onEdit: () async {
-        await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MySocialProfilePage()));
+        await showEditProfileHub(context);
         await _load();
       },
     );
