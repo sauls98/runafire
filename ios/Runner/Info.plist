@@ -22,6 +22,8 @@
 	</array>
 		<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Runa Fire usa tu ubicación solo al inscribir tu escuadra, para confirmar el cantón que representas.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Runa Fire usa tu ubicación solo al inscribir tu escuadra, para confirmar el cantón que representas. No la usa en segundo plano.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Runa Fire usa el micrófono solo mientras grabas una nota de voz para un amigo.</string>
 	<key>NSCameraUsageDescription</key>
