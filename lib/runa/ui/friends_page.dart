@@ -315,7 +315,7 @@ class _PlayerSearchSheetState extends State<PlayerSearchSheet> {
       }
       final state = RunaScope.of(context);
       try {
-        final result = await state.api.searchPlayers(state.account.session?.apiToken ?? '', text);
+        final result = await state.api.searchPlayers(state.account.session?.apiToken ?? '', text, friends: true);
         if (!mounted) return;
         setState(() {
           _results = result.players;

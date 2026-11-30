@@ -579,8 +579,9 @@ class RunaApi {
   Future<SquadOverview> squads(String token) async => SquadOverview.fromJson(await _json('GET', '/escuadras', token: token));
 
   /// Busca en toda la base: jugadores de la app y jugadores de ediciones anteriores que aún no tienen la app.
-  Future<PlayerSearchResult> searchPlayers(String token, String query) async =>
-      PlayerSearchResult.fromJson(await _json('GET', '/jugadores/buscar?q=${Uri.encodeQueryComponent(query)}', token: token));
+  /// [friends]: para agregar amigos (también por nombre y sin exigir el ID de Free Fire vinculado).
+  Future<PlayerSearchResult> searchPlayers(String token, String query, {bool friends = false}) async =>
+      PlayerSearchResult.fromJson(await _json('GET', '/jugadores/buscar?q=${Uri.encodeQueryComponent(query)}${friends ? '&amigos=1' : ''}', token: token));
 
   /// Invita de una vez: cuentas de la app, jugadores sin app de la base (refs) e IDs de Free Fire escritos a mano.
   Future<InviteResult> inviteMany(String token, int squadId, {List<int> players = const [], List<int> refs = const [], List<Map<String, String>> gameIds = const []}) async =>

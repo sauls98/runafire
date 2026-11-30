@@ -920,7 +920,7 @@ class _PostSlideState extends State<PostSlide> {
       if (action == 'who') {
         await showReactionsWho(context, () => api.postReactions(_token(context), post.id));
       } else if (action == 'edit') {
-        final text = await editTextDialog(context, title: 'Editar publicación', initial: post.text, maxLength: 2000);
+        final text = await editTextDialog(context, title: 'Editar publicación', initial: post.text, maxLength: 1000);
         if (text == null || text == post.text || !mounted) return;
         await api.editPost(token, post.id, text);
         widget.onChanged(post.copyWith(text: text));

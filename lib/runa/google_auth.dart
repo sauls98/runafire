@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
+import 'crash_reporter.dart';
 import 'runa_api.dart';
 
 /// Resultado del inicio de sesión con Google.
@@ -43,13 +44,27 @@ class GoogleAuthService {
   /// Devuelve `null` si el usuario cerró el selector de cuentas.
   Future<GoogleAccountInfo?> signIn() async {
     try {
+      // Sesión anterior guardada (p. ej. tras reinstalar en iPhone, o una cuenta vieja): se limpia para pedir una
+      // nueva y poder elegir otra cuenta.
+      try {
+        await _client.signOut();
+      } catch (_) {}
       final account = await _client.signIn();
       if (account == null) return null;
-      String? idToken;
-      try {
-        idToken = (await account.authentication).idToken;
-      } catch (_) {
-        // El token solo hace falta al conectar la API.
+      var idToken = await _idToken(account);
+      // Recién instalada, la primera vez Google a veces no entrega el token: se limpia la caché y se pide de nuevo.
+      if (idToken == null || idToken.isEmpty) {
+        try {
+          await account.clearAuthCache();
+        } catch (_) {}
+        idToken = await _idToken(account);
+      }
+      if (idToken == null || idToken.isEmpty) {
+        final silent = await _client.signInSilently(suppressErrors: true);
+        if (silent != null) idToken = await _idToken(silent);
+      }
+      if (idToken == null || idToken.isEmpty) {
+        CrashReporter.report('Google sin id_token', null, context: 'login-google');
       }
       return GoogleAccountInfo(
         email: account.email,
@@ -58,15 +73,28 @@ class GoogleAuthService {
         idToken: idToken,
       );
     } on PlatformException catch (error) {
-      // Código 10 (DEVELOPER_ERROR): SHA-1 o client ID no configurados.
-      final config = error.code == 'sign_in_failed' && (error.message ?? '').contains('10');
-      throw GoogleAuthException(
-        config
-            ? 'El inicio con Google no está disponible en esta versión de la app. Actualízala e inténtalo de nuevo.'
-            : 'No pudimos iniciar sesión con Google. Revisa tu conexión e inténtalo de nuevo.',
-      );
+      final code = googleErrorCode(error);
+      // 12501: el jugador cerró la ventana de Google.
+      if (code == '12501' || error.code == 'sign_in_canceled') return null;
+      CrashReporter.report('Google ${error.code} ${error.message ?? ''}', null, context: 'login-google');
+      final suffix = code.isEmpty ? '' : ' (código $code)';
+      if (code == '7' || error.code == 'network_error') {
+        throw GoogleAuthException('Sin conexión con Google. Revisa tu internet e inténtalo de nuevo.$suffix');
+      }
+      if (code == '10') {
+        throw GoogleAuthException('Google no reconoce esta instalación de la app. Instálala desde runafire2026.com/app o Google Play e inténtalo de nuevo.$suffix');
+      }
+      throw GoogleAuthException('No pudimos iniciar sesión con Google. Cierra la app, ábrela e inténtalo de nuevo.$suffix');
     } on MissingPluginException {
       throw const GoogleAuthException('El inicio con Google no está disponible en este dispositivo.');
+    }
+  }
+
+  Future<String?> _idToken(GoogleSignInAccount account) async {
+    try {
+      return (await account.authentication).idToken;
+    } catch (_) {
+      return null;
     }
   }
 
@@ -77,4 +105,11 @@ class GoogleAuthService {
       // Sin sesión de Google activa.
     }
   }
+}
+
+/// Código numérico de Google (10 = configuración, 7 = red, 12500 = error de Google, 12501 = cancelado).
+String googleErrorCode(PlatformException error) {
+  final text = error.message ?? '';
+  final match = RegExp(r'ApiException: (\d+)').firstMatch(text) ?? RegExp(r'^(\d+)').firstMatch(text.trim());
+  return match?.group(1) ?? '';
 }
