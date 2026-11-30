@@ -98,7 +98,11 @@ class RunaApi {
     return SyncStatus(
       version: (data['version'] ?? '').toString(),
       pollEvery: Duration(seconds: seconds.clamp(2, 600)),
-      minAppVersion: (app['version_minima'] ?? '').toString(),
+      // Cada plataforma tiene su versión mínima (Apple y Google aprueban en días distintos); «version_minima» es la común.
+      minAppVersion: () {
+        final own = (app[defaultTargetPlatform == TargetPlatform.iOS ? 'version_minima_ios' : 'version_minima_android'] ?? '').toString();
+        return own.isNotEmpty ? own : (app['version_minima'] ?? '').toString();
+      }(),
       // Cada teléfono abre su tienda; «enlace» es el de Android (servidores anteriores).
       appUrl: () {
         final ios = (app['enlace_ios'] ?? '').toString();

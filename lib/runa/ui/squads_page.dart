@@ -1682,8 +1682,29 @@ class _RegisterSheetState extends State<_RegisterSheet> {
                         activeColor: RunaColors.gold,
                         checkColor: RunaColors.ink,
                         contentPadding: EdgeInsets.zero,
-                        title: Text('Acepto el reglamento y el tratamiento de datos de la escuadra.', style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 14)),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        title: Text('He leído y acepto los Términos y condiciones, el Reglamento del torneo y la Política de privacidad (tratamiento de datos de toda la escuadra).',
+                            style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 14, height: 1.3)),
                       ),
+                      // Enlaces a cada documento antes de aceptar.
+                      Wrap(spacing: 4, children: [
+                        for (final doc in const [
+                          ('Términos y condiciones', '/inscripcion/terminos-y-condiciones'),
+                          ('Reglamento', '/reglamento'),
+                          ('Privacidad', '/privacidad'),
+                        ])
+                          TextButton.icon(
+                            style: TextButton.styleFrom(foregroundColor: RunaColors.gold, padding: const EdgeInsets.symmetric(horizontal: 8), visualDensity: VisualDensity.compact),
+                            icon: const Icon(CupertinoIcons.doc_text, size: 16),
+                            label: Text(doc.$1, style: const TextStyle(fontSize: 13, decoration: TextDecoration.underline, decorationColor: RunaColors.gold)),
+                            onPressed: () => openPortalPage(doc.$2),
+                          ),
+                      ]),
+                      if (!_terms)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 2),
+                          child: Text('Debes aceptar los términos y condiciones para enviar la inscripción.', style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 12)),
+                        ),
                       if (window.paymentRequired)
                         Container(
                           margin: const EdgeInsets.only(top: 6, bottom: 4),
@@ -1701,7 +1722,8 @@ class _RegisterSheetState extends State<_RegisterSheet> {
                         label: window.locationRequired ? 'Verificar GPS e inscribir' : 'Inscribir escuadra',
                         leading: Icon(window.locationRequired ? CupertinoIcons.location_fill : CupertinoIcons.checkmark_seal_fill, color: Colors.white),
                         busy: _busy,
-                        onPressed: _submit,
+                        // Sin aceptar los términos no se puede enviar la inscripción.
+                        onPressed: _terms ? _submit : null,
                       ),
                     ],
                   ),
