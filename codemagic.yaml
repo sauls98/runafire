@@ -9,7 +9,9 @@ workflows:
     environment:
       # Misma versión de Flutter con la que se compila y prueba la app de Android.
       flutter: 3.22.3
-      xcode: latest
+      # Xcode 26: con Xcode 27 (SDK de iOS 27) las apps sin ciclo de vida UIScene se cierran al abrir,
+      # y Flutter 3.22 no lo soporta. No usar «latest» hasta actualizar Flutter.
+      xcode: 26.6
       cocoapods: default
       vars:
         # Apple ID numérico de la app en App Store Connect (Información de la app).
