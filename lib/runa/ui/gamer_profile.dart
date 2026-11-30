@@ -480,7 +480,7 @@ class _GamerProfileViewState extends State<GamerProfileView> {
         SliverToBoxAdapter(
           child: Padding(
             padding: const EdgeInsets.all(30),
-            child: Text(widget.isMe ? 'Agrega fotos en «Editar perfil»: así te conocen en RUNA MATCH.' : 'Sin fotos de perfil.', textAlign: TextAlign.center, style: const TextStyle(color: RunaColors.muted)),
+            child: Text(widget.isMe ? 'Agrega fotos en «Editar perfil»: así te conocen en Match.' : 'Sin fotos de perfil.', textAlign: TextAlign.center, style: const TextStyle(color: RunaColors.muted)),
           ),
         ),
       ];

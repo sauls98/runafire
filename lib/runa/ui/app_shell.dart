@@ -117,7 +117,7 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-/// 5 módulos: Inicio · Competir · RUNA MATCH (botón central) · Comunidad · Perfil.
+/// 5 módulos: Inicio · Competir · Match (botón central) · Comunidad · Perfil.
 /// Cada destino se construye la primera vez que se visita y luego conserva su estado y scroll.
 class _AppShellState extends State<AppShell> {
   final Set<RunaTab> _visited = {RunaTab.home};
@@ -267,7 +267,7 @@ class _AppShellState extends State<AppShell> {
   }
 }
 
-/// Barra inferior flotante de cristal: 4 pestañas con píldora que se desliza y, al centro, el botón dorado de RUNA MATCH.
+/// Barra inferior flotante de cristal: 4 pestañas con píldora que se desliza y, al centro, el botón dorado de Match.
 class _GlassNavBar extends StatelessWidget {
   const _GlassNavBar(
       {required this.current, required this.onSelect, this.badges = const {}});
@@ -363,13 +363,13 @@ class _GlassNavBar extends StatelessWidget {
                 ),
               ),
             ),
-            // Botón central RUNA MATCH (sobresale de la barra).
+            // Botón central Match (sobresale de la barra).
             Positioned(
               top: 0,
               child: Semantics(
                 button: true,
                 selected: current == RunaModule.match,
-                label: 'RUNA MATCH',
+                label: 'Match',
                 excludeSemantics: true,
                 child: Pressable(
                   key: const ValueKey('nav-match'),
@@ -461,8 +461,14 @@ class _NavItem extends StatelessWidget {
             letterSpacing: -0.1,
             color: color,
           ),
-          child: Text(label,
-              maxLines: 1, overflow: TextOverflow.fade, softWrap: false),
+          // El nombre se achica para caber en su espacio (nombres largos o letra grande del teléfono).
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, maxLines: 1, softWrap: false, textScaler: TextScaler.noScaling),
+            ),
+          ),
         ),
       ],
     );

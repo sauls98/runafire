@@ -238,7 +238,7 @@ class RunaApi {
     return raw is num ? raw.toInt() : 0;
   }
 
-  /// RUNA MATCH en modo citas (solo mayores de 18 que lo activaron).
+  /// Match en modo citas (solo mayores de 18 que lo activaron).
   Future<List<DiscoverCard>> discoverDating(String token) async {
     final list = (await _json('GET', '/descubrir?modo=citas', token: token))['jugadores'];
     return list is List ? [for (final m in list.whereType<Map>()) DiscoverCard.fromJson(m.cast<String, Object?>())] : const [];
@@ -391,6 +391,16 @@ class RunaApi {
   }
 
   /// «Me gusta» en un comentario (alterna). Devuelve (me gusta, total).
+  /// Edita el texto de un comentario propio.
+  Future<PostComment> editComment(String token, int commentId, String text) async =>
+      PostComment.fromJson(_map((await _json('PATCH', '/comunidad/comentarios/$commentId', token: token, body: {'texto': text}))['comentario']));
+
+  /// Borra un comentario propio (o cualquiera de una publicación propia); sus respuestas se borran con él.
+  Future<void> deleteComment(String token, int commentId) => _json('DELETE', '/comunidad/comentarios/$commentId', token: token);
+
+  /// Edita el texto de una publicación propia.
+  Future<void> editPost(String token, int postId, String text) => _json('PATCH', '/comunidad/publicaciones/$postId', token: token, body: {'texto': text});
+
   Future<(bool, int)> likeComment(String token, int commentId) async {
     final raw = await _json('POST', '/comunidad/comentarios/$commentId/me-gusta', token: token);
     final total = raw['total'];

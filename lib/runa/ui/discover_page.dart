@@ -138,7 +138,7 @@ class _DiscoverViewState extends State<DiscoverView> {
       HapticFeedback.mediumImpact();
       if (!mounted) return;
       setState(() => _lookingNow = active);
-      showRunaSnack(context, active ? '🟢 Saldrás primero en RUNA MATCH y en «Sugeridos para tu escuadra» por 2 horas.' : 'Listo, ya no estás buscando escuadra.');
+      showRunaSnack(context, active ? '🟢 Saldrás primero en Match y en «Sugeridos para tu escuadra» por 2 horas.' : 'Listo, ya no estás buscando escuadra.');
     } on RunaApiException catch (error) {
       if (mounted) showRunaSnack(context, error.message, error: true);
     }
@@ -610,7 +610,7 @@ class _ProfilePhotosStripState extends State<ProfilePhotosStrip> {
 }
 
 
-/// Filtros de RUNA MATCH: distancia, cantón, rango, qué buscan, roles, solo con fotos y solo verificados.
+/// Filtros de Match: distancia, cantón, rango, qué buscan, roles, solo con fotos y solo verificados.
 class _PrefsSheet extends StatefulWidget {
   const _PrefsSheet({required this.prefs});
 
@@ -642,7 +642,7 @@ class _PrefsSheetState extends State<_PrefsSheet> {
         height: MediaQuery.sizeOf(context).height * 0.85,
         child: ListView(padding: const EdgeInsets.fromLTRB(18, 8, 18, 24), children: [
           Row(children: [
-            const Expanded(child: Text('Filtros de RUNA MATCH', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
+            const Expanded(child: Text('Filtros de Match', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900))),
             TextButton(onPressed: () => Navigator.pop(context, const DiscoverPrefs()), child: const Text('Quitar todos')),
           ]),
           title('Distancia (si compartiste tu ubicación)'),

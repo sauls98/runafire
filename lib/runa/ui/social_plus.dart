@@ -530,7 +530,7 @@ class _MentionSheetState extends State<_MentionSheet> {
           child: friends == null
               ? const SkeletonList(rows: 5)
               : friends.isEmpty
-                  ? const RunaEmpty(emoji: '🤝', title: 'Aún no tienes amigos', message: 'Agrega jugadores en RUNA MATCH para etiquetarlos.')
+                  ? const RunaEmpty(emoji: '🤝', title: 'Aún no tienes amigos', message: 'Agrega jugadores en Match para etiquetarlos.')
                   : ListView(children: [
                       for (final f in friends)
                         CheckboxListTile(
@@ -717,7 +717,7 @@ class _FriendPickSheetState extends State<_FriendPickSheet> {
           child: friends == null
               ? const SkeletonList(rows: 5)
               : friends.isEmpty
-                  ? const RunaEmpty(emoji: '🤝', title: 'Aún no tienes amigos', message: 'Agrega jugadores en RUNA MATCH para enviarles jugadas.')
+                  ? const RunaEmpty(emoji: '🤝', title: 'Aún no tienes amigos', message: 'Agrega jugadores en Match para enviarles jugadas.')
                   : ListView(children: [
                       for (final f in friends)
                         ListTile(

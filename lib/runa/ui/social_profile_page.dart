@@ -644,7 +644,7 @@ class _MyProfileShowcaseState extends State<MyProfileShowcase> {
         if (p != null && (p.isEmpty && data!.photos.isEmpty))
           const Padding(
             padding: EdgeInsets.only(top: 10),
-            child: Text('Agrega fotos, tu frase, tus gustos y tu rol: así te encuentran en RUNA MATCH y en la comunidad.',
+            child: Text('Agrega fotos, tu frase, tus gustos y tu rol: así te encuentran en Match y en la comunidad.',
                 textAlign: TextAlign.center, style: TextStyle(color: RunaColors.muted)),
           ),
         if (p != null && !p.isEmpty) SocialProfileSection(profile: p),

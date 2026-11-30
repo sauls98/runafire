@@ -6,6 +6,7 @@ import '../app_state.dart';
 import '../theme.dart';
 import 'app_shell.dart';
 import 'discover_page.dart';
+import 'friends_page.dart';
 import 'login_page.dart';
 import 'social_profile_page.dart';
 import 'widgets.dart';
@@ -125,7 +126,7 @@ class CommunitySections extends StatelessWidget {
   }
 }
 
-/// RUNA MATCH: el botón central. Descubre jugadores compatibles (escuadra, amigos, competir).
+/// Match: el botón central. Descubre jugadores compatibles (escuadra, amigos, competir).
 class MatchPage extends StatelessWidget {
   const MatchPage({super.key});
 
@@ -145,10 +146,17 @@ class MatchPage extends StatelessWidget {
           const SizedBox(width: 8),
           ShaderMask(
             shaderCallback: (rect) => RunaColors.goldGradient.createShader(rect),
-            child: const Text('RUNA MATCH', style: TextStyle(fontFamily: kDisplayFont, fontWeight: FontWeight.w900, fontSize: 21, color: Colors.white, letterSpacing: 0.5)),
+            child: const Text('Match', style: TextStyle(fontFamily: kDisplayFont, fontWeight: FontWeight.w900, fontSize: 21, color: Colors.white, letterSpacing: 0.5)),
           ),
         ]),
         actions: [
+          if (signedIn)
+            IconButton(
+              key: const ValueKey('match-add-friends'),
+              tooltip: 'Agregar amigos',
+              icon: const Icon(CupertinoIcons.person_add_solid, color: Colors.white),
+              onPressed: () => showAddFriends(context),
+            ),
           if (signedIn)
             IconButton(
               key: const ValueKey('match-my-profile'),

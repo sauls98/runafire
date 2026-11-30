@@ -258,6 +258,39 @@ class _WhoSheetState extends State<_WhoSheet> {
 // Comentarios
 // =====================================================================================================================
 
+/// Cuadro para editar un texto (comentario o publicación). Devuelve el texto nuevo o null si se cancela.
+Future<String?> editTextDialog(BuildContext context, {required String title, required String initial, int maxLength = 500}) async {
+  final controller = TextEditingController(text: initial);
+  final result = await showDialog<String>(
+    context: context,
+    builder: (dialog) => AlertDialog(
+      title: Text(title),
+      content: TextField(key: const ValueKey('edit-text-input'), controller: controller, autofocus: true, minLines: 1, maxLines: 6, maxLength: maxLength),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Cancelar')),
+        FilledButton(key: const ValueKey('edit-text-save'), onPressed: () => Navigator.pop(dialog, controller.text.trim()), child: const Text('Guardar')),
+      ],
+    ),
+  );
+  controller.dispose();
+  return result;
+}
+
+/// Confirmación simple antes de borrar.
+Future<bool> confirmAction(BuildContext context, {required String title, required String message, required String confirm}) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        title: Text(title),
+        content: Text(message),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dialog, false), child: const Text('Cancelar')),
+          FilledButton(key: const ValueKey('confirm-action'), style: FilledButton.styleFrom(backgroundColor: RunaColors.danger), onPressed: () => Navigator.pop(dialog, true), child: Text(confirm)),
+        ],
+      ),
+    ) ??
+    false;
+
 class CommentsSheet extends StatefulWidget {
   const CommentsSheet({super.key, required this.post});
 
@@ -347,9 +380,52 @@ class _CommentsSheetState extends State<CommentsSheet> {
     _focus.requestFocus();
   }
 
+  /// Mis comentarios: editar o borrar. En mi publicación también puedo borrar los de otros.
+  Future<void> _options(PostComment c) async {
+    if (!c.mine && !widget.post.mine) return;
+    HapticFeedback.selectionClick();
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheet) => SafeArea(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          if (c.mine)
+            ListTile(key: const ValueKey('comment-edit'), leading: const Icon(CupertinoIcons.pencil), title: const Text('Editar comentario'), onTap: () => Navigator.pop(sheet, 'edit')),
+          ListTile(
+            key: const ValueKey('comment-delete'),
+            leading: const Icon(CupertinoIcons.trash, color: RunaColors.danger),
+            title: const Text('Eliminar comentario', style: TextStyle(color: RunaColors.danger)),
+            onTap: () => Navigator.pop(sheet, 'delete'),
+          ),
+        ]),
+      ),
+    );
+    if (!mounted || action == null) return;
+    final api = RunaScope.of(context).api;
+    final token = _token(context);
+    try {
+      if (action == 'edit') {
+        final text = await editTextDialog(context, title: 'Editar comentario', initial: c.text, maxLength: 500);
+        if (text == null || text.isEmpty || text == c.text || !mounted) return;
+        final saved = await api.editComment(token, c.id, text);
+        final value = saved.text.isEmpty ? text : saved.text;
+        if (mounted) setState(() => _items = [for (final x in _items ?? const <PostComment>[]) x.id == c.id ? c.copyWith(text: value) : x]);
+      } else {
+        if (!await confirmAction(context, title: '¿Eliminar comentario?', message: 'Se borra también con sus respuestas.', confirm: 'Eliminar') || !mounted) return;
+        await api.deleteComment(token, c.id);
+        if (mounted) setState(() => _items = [for (final x in _items ?? const <PostComment>[]) if (x.id != c.id && x.replyTo != c.id) x]);
+      }
+    } on RunaApiException catch (error) {
+      if (mounted) showRunaSnack(context, error.message, error: true);
+    }
+  }
+
   Widget _comment(PostComment c) {
     final reply = c.replyTo != null;
-    return Padding(
+    final canManage = c.mine || widget.post.mine;
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onLongPress: canManage ? () => _options(c) : null,
+      child: Padding(
       key: ValueKey('comment-${c.id}'),
       padding: EdgeInsets.fromLTRB(reply ? 58 : 14, 8, 6, 4),
       child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -363,11 +439,24 @@ class _CommentsSheetState extends State<CommentsSheet> {
             ])),
             const SizedBox(height: 2),
             SocialText(c.text, dark: false, style: const TextStyle(color: RunaColors.text, fontSize: 15)),
-            GestureDetector(
-              key: ValueKey('reply-${c.id}'),
-              onTap: () => _reply(c),
-              child: const Padding(padding: EdgeInsets.only(top: 4), child: Text('Responder', style: TextStyle(color: RunaColors.muted, fontWeight: FontWeight.w700, fontSize: 12.5))),
-            ),
+            Row(children: [
+              GestureDetector(
+                key: ValueKey('reply-${c.id}'),
+                onTap: () => _reply(c),
+                child: const Padding(padding: EdgeInsets.only(top: 4), child: Text('Responder', style: TextStyle(color: RunaColors.muted, fontWeight: FontWeight.w700, fontSize: 12.5))),
+              ),
+              if (canManage) ...[
+                const SizedBox(width: 16),
+                GestureDetector(
+                  key: ValueKey('comment-options-${c.id}'),
+                  onTap: () => _options(c),
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(c.mine ? 'Editar · Eliminar' : 'Eliminar', style: const TextStyle(color: RunaColors.muted, fontWeight: FontWeight.w700, fontSize: 12.5)),
+                  ),
+                ),
+              ],
+            ]),
           ]),
         ),
         GestureDetector(
@@ -386,6 +475,7 @@ class _CommentsSheetState extends State<CommentsSheet> {
           ),
         ),
       ]),
+      ),
     );
   }
 
@@ -813,11 +903,13 @@ class _PostSlideState extends State<PostSlide> {
   Future<void> _menu() async {
     final post = widget.post;
     final api = RunaScope.of(context).api;
+    final token = _token(context);
     final action = await showModalBottomSheet<String>(
       context: context,
       builder: (_) => SafeArea(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           ListTile(leading: const Icon(CupertinoIcons.person_2_fill), title: const Text('Ver quién reaccionó'), onTap: () => Navigator.pop(context, 'who')),
+          if (post.mine && post.poll == null) ListTile(key: const ValueKey('post-edit'), leading: const Icon(CupertinoIcons.pencil), title: const Text('Editar texto'), onTap: () => Navigator.pop(context, 'edit')),
           if (post.mine) ListTile(leading: const Icon(CupertinoIcons.trash, color: RunaColors.danger), title: const Text('Borrar publicación'), onTap: () => Navigator.pop(context, 'delete')),
           if (!post.mine) ListTile(leading: const Icon(CupertinoIcons.flag_fill, color: RunaColors.danger), title: const Text('Reportar'), onTap: () => Navigator.pop(context, 'report')),
         ]),
@@ -827,8 +919,15 @@ class _PostSlideState extends State<PostSlide> {
     try {
       if (action == 'who') {
         await showReactionsWho(context, () => api.postReactions(_token(context), post.id));
+      } else if (action == 'edit') {
+        final text = await editTextDialog(context, title: 'Editar publicación', initial: post.text, maxLength: 2000);
+        if (text == null || text == post.text || !mounted) return;
+        await api.editPost(token, post.id, text);
+        widget.onChanged(post.copyWith(text: text));
+        if (mounted) showRunaSnack(context, 'Publicación actualizada');
       } else if (action == 'delete') {
-        await api.deletePost(_token(context), post.id);
+        if (!await confirmAction(context, title: '¿Borrar publicación?', message: 'No se puede deshacer.', confirm: 'Borrar') || !mounted) return;
+        await api.deletePost(token, post.id);
         widget.onDeleted();
       } else {
         final msg = await api.reportPost(_token(context), post.id);
@@ -2071,6 +2170,17 @@ class _ChatsPageState extends State<ChatsPage> {
                       ),
                     ),
                     const SizedBox(width: 8),
+                    // Agregar amigos a mano (sin hacer match).
+                    IconButton.filledTonal(
+                      key: const ValueKey('add-friends'),
+                      tooltip: 'Agregar amigos',
+                      onPressed: () async {
+                        await showAddFriends(context);
+                        await _load();
+                      },
+                      icon: const Icon(CupertinoIcons.person_add_solid),
+                    ),
+                    const SizedBox(width: 8),
                     OutlinedButton.icon(
                       key: const ValueKey('new-group'),
                       onPressed: () async {
@@ -2100,7 +2210,7 @@ class _ChatsPageState extends State<ChatsPage> {
                 if (inbox != null) ...[
                   const PageBody(padding: EdgeInsets.fromLTRB(16, 10, 16, 0), child: SectionTitle(title: 'Mis', accent: 'chats')),
                   if (inbox.threads.isEmpty)
-                    const PageBody(child: Panel(accent: false, child: Text('Aún no tienes conversaciones. Escríbele a un jugador desde su perfil o haz match en RUNA MATCH.', textAlign: TextAlign.center))),
+                    const PageBody(child: Panel(accent: false, child: Text('Aún no tienes conversaciones. Escríbele a un jugador desde su perfil o haz match en Match.', textAlign: TextAlign.center))),
                   for (final t in inbox.threads)
                     ListTile(
                       key: ValueKey('thread-${t.kind}-${t.id}'),

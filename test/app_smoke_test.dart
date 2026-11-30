@@ -54,7 +54,7 @@ void main() {
     expect(find.text('Inicio'), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // 5 módulos: Inicio · Competir · RUNA MATCH · Comunidad · Perfil (y las secciones de Competir/Comunidad).
+    // 5 módulos: Inicio · Competir · Match · Comunidad · Perfil (y las secciones de Competir/Comunidad).
     for (final key in ['nav-compete', 'section-registration', 'section-room', 'section-results', 'nav-match', 'nav-community', 'section-community', 'section-friends', 'section-challenges', 'section-feed', 'nav-profile', 'nav-home']) {
       await tester.tap(find.byKey(ValueKey(key)).first);
       await tester.pump(const Duration(milliseconds: 400));

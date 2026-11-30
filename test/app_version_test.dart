@@ -16,7 +16,7 @@ void main() {
     expect(cleanDisplayText('  ONLY   CAOS '), 'ONLY CAOS');
   });
 
-  test('preferencias y tarjeta de RUNA MATCH', () {
+  test('preferencias y tarjeta de Match', () {
     final prefs = DiscoverPrefs.fromJson({'distancia_km': 15, 'rango_min': 'Diamante', 'busco': ['escuadra'], 'solo_con_fotos': true});
     expect(prefs.activeCount, 4);
     expect(prefs.toJson()['distancia_km'], 15);

@@ -215,11 +215,11 @@ class Post {
   bool get isVideo => type == 'video';
   bool get processing => videoState == 'processing';
 
-  Post copyWith({String? myReaction, bool clearReaction = false, int? likes, int? comments, Map<String, int>? reactions, bool? saved, PostPoll? poll}) => Post(
+  Post copyWith({String? text, String? myReaction, bool clearReaction = false, int? likes, int? comments, Map<String, int>? reactions, bool? saved, PostPoll? poll}) => Post(
         id: id,
         author: author,
         type: type,
-        text: text,
+        text: text ?? this.text,
         photo: photo,
         thumb: thumb,
         video: video,
@@ -321,10 +321,10 @@ class PostComment {
   final bool liked;
   final int likes;
 
-  PostComment copyWith({bool? liked, int? likes}) => PostComment(
+  PostComment copyWith({String? text, bool? liked, int? likes}) => PostComment(
         id: id,
         author: author,
-        text: text,
+        text: text ?? this.text,
         mine: mine,
         date: date,
         replyTo: replyTo,

@@ -112,11 +112,11 @@ class _FriendsPageState extends State<FriendsPage> {
                       child: FilledButton.icon(
                         key: const ValueKey('friends-search'),
                         onPressed: () async {
-                          await showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const _SearchSheet());
+                          await showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const PlayerSearchSheet());
                           await _load();
                         },
                         icon: const Icon(CupertinoIcons.person_add),
-                        label: const Text('Buscar jugadores'),
+                        label: const Text('Agregar amigos'),
                       ),
                     ),
                   ]),
@@ -153,10 +153,10 @@ class _FriendsPageState extends State<FriendsPage> {
                           const Text('Aún no tienes amigos agregados.', textAlign: TextAlign.center),
                           const SizedBox(height: 12),
                           GradientButton(
-                            label: 'Buscar jugadores',
+                            label: 'Agregar amigos',
                             leading: const Icon(CupertinoIcons.search, color: Colors.white),
                             onPressed: () async {
-                              await showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const _SearchSheet());
+                              await showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const PlayerSearchSheet());
                               await _load();
                             },
                           ),
@@ -270,19 +270,43 @@ class _PersonTile extends StatelessWidget {
   }
 }
 
-/// Buscar jugadores de la app por apodo o ID de Free Fire y abrir su perfil.
-class _SearchSheet extends StatefulWidget {
-  const _SearchSheet();
+/// Abre el buscador para agregar amigos a mano (nombre, apodo o ID de Free Fire).
+Future<void> showAddFriends(BuildContext context) =>
+    showModalBottomSheet<void>(context: context, isScrollControlled: true, builder: (_) => const PlayerSearchSheet());
+
+/// Buscar jugadores de la app por nombre, apodo o ID de Free Fire: abrir su perfil o enviarle solicitud de amistad.
+class PlayerSearchSheet extends StatefulWidget {
+  const PlayerSearchSheet({super.key});
 
   @override
-  State<_SearchSheet> createState() => _SearchSheetState();
+  State<PlayerSearchSheet> createState() => _PlayerSearchSheetState();
 }
 
-class _SearchSheetState extends State<_SearchSheet> {
+class _PlayerSearchSheetState extends State<PlayerSearchSheet> {
+  /// Jugadores a los que ya se envió solicitud desde este buscador.
+  final Set<int> _sent = {};
+  final Set<int> _sending = {};
+
+  Future<void> _add(PlayerHit hit) async {
+    final state = RunaScope.of(context);
+    setState(() => _sending.add(hit.id));
+    try {
+      final message = await state.api.sendFriendRequest(state.account.session?.apiToken ?? '', hit.id);
+      HapticFeedback.mediumImpact();
+      if (!mounted) return;
+      setState(() => _sent.add(hit.id));
+      showRunaSnack(context, message);
+    } on RunaApiException catch (error) {
+      if (mounted) showRunaSnack(context, error.message, error: true);
+    } finally {
+      if (mounted) setState(() => _sending.remove(hit.id));
+    }
+  }
+
   final _query = TextEditingController();
   Timer? _debounce;
   List<PlayerHit> _results = const [];
-  String? _message = 'Escribe al menos 3 letras del apodo o el ID de Free Fire.';
+  String? _message = 'Escribe al menos 3 letras del nombre, el apodo o el ID de Free Fire.';
 
   @override
   void dispose() {
@@ -305,7 +329,7 @@ class _SearchSheetState extends State<_SearchSheet> {
         if (!mounted) return;
         setState(() {
           _results = result.players;
-          _message = result.players.isEmpty ? 'No encontramos jugadores de la app con ese apodo o ID.' : null;
+          _message = result.players.isEmpty ? 'No encontramos jugadores de la app con ese nombre, apodo o ID.' : null;
         });
       } on RunaApiException catch (error) {
         if (mounted) setState(() => _message = error.message);
@@ -323,13 +347,13 @@ class _SearchSheetState extends State<_SearchSheet> {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              const Text('Buscar jugadores', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+              const Text('Agregar amigos', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
               TextField(
                 controller: _query,
                 autofocus: true,
                 onChanged: _search,
-                decoration: const InputDecoration(prefixIcon: Icon(CupertinoIcons.search), hintText: 'Apodo o ID de Free Fire'),
+                decoration: const InputDecoration(prefixIcon: Icon(CupertinoIcons.search), hintText: 'Nombre, apodo o ID de Free Fire'),
               ),
               if (_message != null) Padding(padding: const EdgeInsets.all(10), child: Text(_message!, style: const TextStyle(color: RunaColors.muted))),
               Expanded(
@@ -340,7 +364,14 @@ class _SearchSheetState extends State<_SearchSheet> {
                       leading: _Avatar(name: hit.nickname, photo: hit.photo, size: 42),
                       title: Text(hit.nickname, style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text([hit.uid, hit.canton].where((s) => s.isNotEmpty).join(' · ')),
-                      trailing: const Icon(CupertinoIcons.chevron_right),
+                      trailing: _sent.contains(hit.id)
+                          ? const Chip(label: Text('Enviada'), visualDensity: VisualDensity.compact)
+                          : FilledButton.icon(
+                              key: ValueKey('add-friend-${hit.id}'),
+                              onPressed: _sending.contains(hit.id) ? null : () => _add(hit),
+                              icon: const Icon(CupertinoIcons.person_add, size: 18),
+                              label: const Text('Agregar'),
+                            ),
                       onTap: () => pushPage(context, PlayerProfilePage(playerId: hit.id)),
                     ),
                 ]),
@@ -453,7 +484,7 @@ class _PlayerProfilePageState extends State<PlayerProfilePage> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text('¿Bloquear a ${profile.card.nickname}?'),
-        content: const Text('Ya no se verán en RUNA MATCH ni en búsquedas, no podrán escribirse y se quita la amistad.'),
+        content: const Text('Ya no se verán en Match ni en búsquedas, no podrán escribirse y se quita la amistad.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Cancelar')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Bloquear')),

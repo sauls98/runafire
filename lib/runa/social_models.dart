@@ -529,7 +529,7 @@ class MySocialProfile {
       );
 }
 
-/// Preferencias de RUNA MATCH (filtros): distancia, cantón, rango, qué buscan, roles, solo con fotos, verificados.
+/// Preferencias de Match (filtros): distancia, cantón, rango, qué buscan, roles, solo con fotos, verificados.
 class DiscoverPrefs {
   const DiscoverPrefs({
     this.maxKm,

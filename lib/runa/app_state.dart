@@ -27,7 +27,7 @@ class ReminderOutcome {
 
 /// Pestañas principales de la app.
 /// Destinos de la app. Se agrupan en 5 módulos en la barra inferior:
-/// Inicio · Competir (eventos, inscripción, resultados) · RUNA MATCH · Comunidad (noticias, amigos) · Perfil.
+/// Inicio · Competir (eventos, inscripción, resultados) · Match · Comunidad (noticias, amigos) · Perfil.
 enum RunaTab { home, events, registration, room, results, match, feed, challenges, friends, community, profile }
 
 enum RunaModule { home, compete, match, community, profile }
