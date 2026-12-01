@@ -7,6 +7,7 @@ import '../theme.dart';
 import 'app_shell.dart';
 import 'cards.dart';
 import 'friends_page.dart';
+import 'squads_page.dart';
 import 'widgets.dart';
 
 /// Centro de notificaciones: claves de sala, validación, horarios,
@@ -92,6 +93,7 @@ class NotificationsPage extends StatelessWidget {
                     'friend_request' => CupertinoIcons.person_badge_plus_fill,
                     'friend_accepted' => CupertinoIcons.person_2_fill,
                     'message' => CupertinoIcons.chat_bubble_2_fill,
+                    'squad_invite' || 'squad' => CupertinoIcons.person_3_fill,
                     _ => CupertinoIcons.chat_bubble_text_fill,
                   };
                   return PageBody(
@@ -107,6 +109,9 @@ class NotificationsPage extends StatelessWidget {
                           openSupport(context);
                         } else if (item.type == 'room') {
                           ShellScope.go(context, RunaTab.room);
+                        } else if (item.type == 'squad_invite' || item.type == 'squad') {
+                          // Invitación a una escuadra o respuesta del invitado: abre Mis escuadras.
+                          pushPage(context, const SquadsPage());
                         } else if (item.type == 'reto') {
                           ShellScope.go(context, RunaTab.challenges);
                         } else if (item.playerId > 0) {
