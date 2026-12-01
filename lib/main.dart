@@ -9,6 +9,7 @@ import 'runa/theme.dart';
 import 'runa/ui/app_shell.dart';
 import 'runa/ui/groups_page.dart';
 import 'runa/ui/notifications_page.dart';
+import 'runa/ui/squads_page.dart';
 import 'runa/ui/widgets.dart';
 
 void main() {
@@ -46,8 +47,13 @@ class _RunaFireState extends State<RunaFire> {
       final nav = _navigator.currentState;
       if (nav == null) return;
       final group = int.tryParse(data['grupo_id'] ?? '');
+      final squad = data['tipo'] == 'squad_invite' || data['tipo'] == 'squad';
       nav.push(MaterialPageRoute<void>(
-        builder: (_) => group != null && data['tipo'] == 'grupo' ? GroupChatPage(groupId: group, name: 'Grupo') : const NotificationsPage(),
+        builder: (_) => group != null && data['tipo'] == 'grupo'
+            ? GroupChatPage(groupId: group, name: 'Grupo')
+            : squad
+                ? const SquadsPage()
+                : const NotificationsPage(),
       ));
     };
     unawaited(_state.init());

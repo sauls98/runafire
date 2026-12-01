@@ -202,7 +202,7 @@ class DirectThread {
 }
 
 class ActivityNotice {
-  const ActivityNotice({required this.id, required this.type, required this.title, this.text = '', this.playerId = 0, required this.at, this.read = false});
+  const ActivityNotice({required this.id, required this.type, required this.title, this.text = '', this.playerId = 0, this.squadId = 0, required this.at, this.read = false});
 
   final int id;
 
@@ -211,6 +211,9 @@ class ActivityNotice {
   final String title;
   final String text;
   final int playerId;
+
+  /// Escuadra de una invitación (`squad_invite`) o de su respuesta (`squad`).
+  final int squadId;
   final DateTime at;
   final bool read;
 
@@ -222,6 +225,7 @@ class ActivityNotice {
       title: _s(raw['titulo']),
       text: _s(raw['texto']),
       playerId: _i(data['jugador_id']),
+      squadId: _i(data['escuadra_id']),
       at: DateTime.tryParse(_s(raw['fecha']))?.toLocal() ?? DateTime.now(),
       read: raw['leida'] == true,
     );

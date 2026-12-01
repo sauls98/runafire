@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/cupertino.dart' show CupertinoIcons;
 import 'package:flutter/material.dart';
 
 import '../app_state.dart';
 import '../models.dart';
+import '../runa_api.dart';
 import '../theme.dart';
 import 'app_shell.dart';
 import 'cards.dart';
@@ -131,6 +134,7 @@ class NotificationsPage extends StatelessWidget {
                                 padding: const EdgeInsets.only(top: 2),
                                 child: Text(item.text, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, height: 1.4, color: RunaColors.muted)),
                               ),
+                            if (item.type == 'squad_invite' && item.squadId > 0) _SquadInviteActions(squadId: item.squadId),
                           ]),
                         ),
                         if (!item.read)
@@ -214,6 +218,56 @@ class NotificationsPage extends StatelessWidget {
                 );
               },
             ),
+    );
+  }
+}
+
+/// Aceptar o rechazar una invitación a escuadra desde la misma notificación.
+class _SquadInviteActions extends StatefulWidget {
+  const _SquadInviteActions({required this.squadId});
+
+  final int squadId;
+
+  @override
+  State<_SquadInviteActions> createState() => _SquadInviteActionsState();
+}
+
+class _SquadInviteActionsState extends State<_SquadInviteActions> {
+  bool _busy = false;
+  String? _done;
+
+  Future<void> _answer(bool accept) async {
+    final state = RunaScope.of(context);
+    final token = state.account.session?.apiToken ?? '';
+    if (token.isEmpty || _busy) return;
+    setState(() => _busy = true);
+    try {
+      await state.api.respondInvitation(token, widget.squadId, accept: accept);
+      if (!mounted) return;
+      setState(() => _done = accept ? '¡Te uniste a la escuadra!' : 'Invitación rechazada');
+      showRunaSnack(context, _done!);
+      unawaited(state.markActivityRead());
+      unawaited(state.refreshAccount());
+      if (accept) pushPage(context, const SquadsPage());
+    } on RunaApiException catch (error) {
+      if (mounted) showRunaSnack(context, error.message, error: true);
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final done = _done;
+    if (done != null) {
+      return Padding(padding: const EdgeInsets.only(top: 8), child: Text(done, style: const TextStyle(fontWeight: FontWeight.w700, color: RunaColors.ok)));
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Wrap(spacing: 8, runSpacing: 8, children: [
+        FilledButton(onPressed: _busy ? null : () => _answer(true), child: Text(_busy ? 'Enviando…' : 'Aceptar')),
+        OutlinedButton(onPressed: _busy ? null : () => _answer(false), child: const Text('Rechazar')),
+      ]),
     );
   }
 }
