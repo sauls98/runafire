@@ -33,7 +33,7 @@ workflows:
       - name: Versión de la app igual en pubspec.yaml y app_version.dart
         script: |
           PUB=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
-          APP=$(grep "kAppVersion = " lib/runa/app_version.dart | sed "s/.*'\(.*\)'.*//")
+          APP=$(grep "kAppVersion = " lib/runa/app_version.dart | sed "s/.*'\(.*\)'.*/\1/")
           echo "pubspec=$PUB app=$APP"
           [ "$PUB" = "$APP" ] || { echo "kAppVersion ($APP) no coincide con pubspec ($PUB): el servidor pediría actualizar."; exit 1; }
       - name: Paquetes de Flutter
