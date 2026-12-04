@@ -697,6 +697,7 @@ class _MyGamerProfileState extends State<MyGamerProfile> {
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
     final api = RunaScope.of(context).api;
     final token = _token;
     try {

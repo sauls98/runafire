@@ -577,6 +577,7 @@ class _SquadChatPageState extends State<SquadChatPage> {
   }
 
   Future<void> _fetch() async {
+    if (!mounted) return;
     try {
       final after = _messages.isEmpty ? 0 : _messages.last.id;
       final fresh = await RunaScope.of(context).api.squadChat(_token(context), widget.squadId, after: after);

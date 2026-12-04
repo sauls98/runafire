@@ -129,6 +129,13 @@ class _CropPageState extends State<CropPage> {
                 : () {
                     setState(() => _busy = true);
                     widget.circle ? _controller.cropCircle() : _controller.crop();
+                    // Si el recorte falla (selección inválida) onCropped no se dispara: liberamos el botón para reintentar.
+                    Future.delayed(const Duration(seconds: 6), () {
+                      if (mounted && _busy) {
+                        setState(() => _busy = false);
+                        showRunaSnack(context, 'No se pudo recortar la foto. Ajusta la selección e inténtalo de nuevo.', error: true);
+                      }
+                    });
                   },
             child: const Text('Listo', style: TextStyle(color: RunaColors.gold, fontWeight: FontWeight.w800, fontSize: 16)),
           ),

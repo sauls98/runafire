@@ -32,7 +32,11 @@ class CrashReporter {
     if (api == null) return;
     final message = error.toString();
     // Los cortes de red no son errores de la app.
-    if (message.contains('SocketException') || message.contains('HandshakeException') || message.contains('Connection closed')) return;
+    if (message.contains('SocketException') || message.contains('HandshakeException') || message.contains('Connection closed') || message.contains('Connection reset by peer')) return;
+    // Imágenes del servidor que no cargan (avatar/comunidad borrados o caídos): es red, no un fallo de la app.
+    if ((message.contains('HttpException') || message.contains('ClientException')) && message.contains('/storage/')) return;
+    // El recortador de fotos (crop_your_image) lanza InvalidRectError con una selección degenerada; se maneja en pantalla.
+    if (message.contains('InvalidRectError')) return;
     final key = '${message.hashCode}|${context.hashCode}';
     if (_sent.length >= 8 || !_sent.add(key)) return;
     String platform = 'otra';

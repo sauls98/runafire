@@ -730,7 +730,7 @@ class _DirectChatPageState extends State<DirectChatPage> {
   }
 
   Future<void> _fetch() async {
-    if (_loading) return;
+    if (!mounted || _loading) return;
     _loading = true;
     try {
       // Si mi último mensaje aún no está visto, se vuelve a pedir desde él para saber cuándo lo leen.

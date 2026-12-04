@@ -527,6 +527,7 @@ class StageTracker extends StatelessWidget {
         ],
       );
     }
+    final paymentInReview = registration.payment?.inReview ?? false;
     return Column(
       children: [
         for (var i = 0; i < stages.length; i++)
@@ -536,6 +537,7 @@ class StageTracker extends StatelessWidget {
             active: i == current,
             last: i == stages.length - 1,
             log: logs[stages[i]],
+            review: stages[i] == RegistrationStage.payment && i == current && paymentInReview,
           ),
       ],
     );
@@ -548,13 +550,17 @@ class _StageRow extends StatelessWidget {
       required this.done,
       required this.active,
       required this.last,
-      this.log});
+      this.log,
+      this.review = false});
 
   final RegistrationStage stage;
   final bool done;
   final bool active;
   final bool last;
   final StageLog? log;
+
+  /// Pago ya enviado, esperando que la organización lo verifique: se muestra como «en revisión», no como pendiente.
+  final bool review;
 
   @override
   Widget build(BuildContext context) {
@@ -574,7 +580,9 @@ class _StageRow extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: done
                         ? RunaColors.gold
-                        : (active ? RunaColors.ink : RunaColors.card),
+                        : (review
+                            ? RunaColors.gold.withOpacity(0.22)
+                            : (active ? RunaColors.ink : RunaColors.card)),
                     shape: BoxShape.circle,
                     border: Border.all(
                         color:
@@ -591,9 +599,11 @@ class _StageRow extends StatelessWidget {
                   child: Icon(
                     done
                         ? CupertinoIcons.checkmark
-                        : (active
-                            ? CupertinoIcons.bolt_fill
-                            : CupertinoIcons.circle),
+                        : (review
+                            ? CupertinoIcons.clock_fill
+                            : (active
+                                ? CupertinoIcons.bolt_fill
+                                : CupertinoIcons.circle)),
                     size: done || active ? 17 : 10,
                     color: done
                         ? RunaColors.ink
@@ -622,7 +632,7 @@ class _StageRow extends StatelessWidget {
                     children: [
                       Expanded(
                         child: Text(
-                          stage.label.toUpperCase(),
+                          (review ? 'Pago enviado' : stage.label).toUpperCase(),
                           style: TextStyle(
                             fontFamily: kDisplayFont,
                             fontWeight: FontWeight.w700,
@@ -640,7 +650,9 @@ class _StageRow extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    log?.note.isNotEmpty == true ? log!.note : stage.hint,
+                    review
+                        ? 'Comprobante enviado · en revisión. Te confirmamos apenas lo verifiquemos.'
+                        : (log?.note.isNotEmpty == true ? log!.note : stage.hint),
                     style: TextStyle(
                         fontSize: 13,
                         height: 1.35,
