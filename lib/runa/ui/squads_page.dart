@@ -266,6 +266,17 @@ class _SquadHero extends StatelessWidget {
           const Text('Mis escuadras', style: TextStyle(color: Colors.white, fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -1)),
           const SizedBox(height: 6),
           Text('Crea tu escuadra, invita a tus jugadores y entra a la edición.', style: TextStyle(color: Colors.white.withOpacity(0.72), fontSize: 15, height: 1.4)),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              foregroundColor: RunaColors.gold,
+              side: BorderSide(color: RunaColors.gold.withOpacity(0.5)),
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 14),
+            ),
+            icon: const Icon(CupertinoIcons.pencil_outline, size: 18),
+            label: const Text('Inscribir llenando yo los datos de mis jugadores', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w700)),
+            onPressed: () => pushPage(context, const CaptainRegisterPage()),
+          ),
         ],
       ),
     );
@@ -1728,6 +1739,338 @@ class _RegisterSheetState extends State<_RegisterSheet> {
                     ],
                   ),
       ),
+    );
+  }
+}
+
+/// Inscripción donde el capitán llena los datos de TODOS sus integrantes (igual que la web),
+/// sin que cada uno necesite la app. Luego cada integrante se empadrona con el código de la
+/// inscripción. Usa el endpoint POST /yo/inscripciones (misma validación que la web).
+class CaptainRegisterPage extends StatefulWidget {
+  const CaptainRegisterPage({super.key});
+
+  @override
+  State<CaptainRegisterPage> createState() => _CaptainRegisterPageState();
+}
+
+class _MemberForm {
+  final nombres = TextEditingController();
+  final apellidos = TextEditingController();
+  final cedula = TextEditingController();
+  final uid = TextEditingController();
+  final apodo = TextEditingController();
+  DateTime? birth;
+
+  void dispose() {
+    nombres.dispose();
+    apellidos.dispose();
+    cedula.dispose();
+    uid.dispose();
+    apodo.dispose();
+  }
+}
+
+class _CaptainRegisterPageState extends State<CaptainRegisterPage> {
+  static const _count = 4;
+  RegistrationWindowInfo? _window;
+  CantonOption? _canton;
+  final _team = TextEditingController();
+  final _phone = TextEditingController();
+  final _members = List.generate(_count, (_) => _MemberForm());
+  bool _terms = false;
+  bool _busy = false;
+  bool _loaded = false;
+  String? _error;
+  String? _status;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_loaded) return;
+    _loaded = true;
+    final state = RunaScope.of(context);
+    _phone.text = state.account.profile?.phone ?? '';
+    state.api.registrationWindow().then((window) {
+      if (mounted) setState(() => _window = window);
+    }).catchError((Object error) {
+      if (mounted) setState(() => _error = error.toString());
+    });
+  }
+
+  @override
+  void dispose() {
+    _team.dispose();
+    _phone.dispose();
+    for (final m in _members) {
+      m.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<Position> _position() async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      throw const RunaApiException('Activa el GPS de tu celular para verificar tu cantón.');
+    }
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) permission = await Geolocator.requestPermission();
+    if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+      throw const RunaApiException('Necesitamos tu ubicación para confirmar el cantón que representas.');
+    }
+    return Geolocator.getCurrentPosition(desiredAccuracy: LocationAccuracy.high, timeLimit: const Duration(seconds: 20));
+  }
+
+  Future<void> _pickBirth(int i) async {
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _members[i].birth ?? DateTime(now.year - 18, now.month, now.day),
+      firstDate: DateTime(1950),
+      lastDate: now,
+      helpText: i == 0 ? 'Tu fecha de nacimiento' : 'Nacimiento del jugador ${i + 1}',
+      builder: (ctx, child) => Theme(
+        data: ThemeData.dark().copyWith(colorScheme: const ColorScheme.dark(primary: RunaColors.gold, surface: Color(0xff1d1a12))),
+        child: child!,
+      ),
+    );
+    if (picked != null && mounted) setState(() => _members[i].birth = picked);
+  }
+
+  String? _validate() {
+    if (_team.text.trim().length < 3) return 'Escribe el nombre de la escuadra (mínimo 3 letras).';
+    if (_canton == null) return 'Elige el cantón que representa tu escuadra.';
+    if (!RegExp(r'^09\d{8}$').hasMatch(_phone.text.trim())) return 'El celular del capitán debe ser 09XXXXXXXX.';
+    for (var i = 0; i < _count; i++) {
+      final m = _members[i];
+      final who = i == 0 ? 'tú (capitán)' : 'el jugador ${i + 1}';
+      if (m.nombres.text.trim().isEmpty || m.apellidos.text.trim().isEmpty) return 'Faltan nombres y apellidos de $who.';
+      if (m.cedula.text.trim().length != 10) return 'La cédula de $who debe tener 10 dígitos.';
+      if (m.birth == null) return 'Falta la fecha de nacimiento de $who.';
+      final uid = m.uid.text.trim();
+      if (uid.length < 6 || uid.length > 13) return 'El ID de Free Fire de $who tiene entre 6 y 13 números.';
+      if (m.apodo.text.trim().isEmpty) return 'Falta el apodo de $who.';
+    }
+    if (!_terms) return 'Acepta los términos y condiciones para enviar la inscripción.';
+    return null;
+  }
+
+  Future<void> _submit() async {
+    final problem = _validate();
+    if (problem != null) {
+      setState(() => _error = problem);
+      return;
+    }
+    final canton = _canton!;
+    final state = RunaScope.of(context);
+    final token = state.account.session?.apiToken ?? '';
+    final navigator = Navigator.of(context);
+    final gps = _window?.locationRequired ?? true;
+    setState(() {
+      _busy = true;
+      _error = null;
+      _status = gps ? 'Leyendo tu GPS…' : 'Enviando la inscripción…';
+    });
+    String two(int n) => n.toString().padLeft(2, '0');
+    String fmt(DateTime d) => '${d.year}-${two(d.month)}-${two(d.day)}';
+    try {
+      String? locationToken;
+      if (gps) {
+        final position = await _position();
+        if (!mounted) return;
+        setState(() => _status = 'Verificando tu cantón…');
+        locationToken = await state.api.verifyLocation(token, cantonId: canton.id, latitude: position.latitude, longitude: position.longitude, accuracy: position.accuracy, altitude: position.altitude, speed: position.speed);
+        if (!mounted) return;
+      }
+      setState(() => _status = 'Enviando la inscripción…');
+      final members = [
+        for (var i = 0; i < _count; i++)
+          {
+            'role': i == 0 ? 'captain' : 'starter',
+            'first_names': _members[i].nombres.text.trim(),
+            'last_names': _members[i].apellidos.text.trim(),
+            'cedula': _members[i].cedula.text.trim(),
+            'birth_date': fmt(_members[i].birth!),
+            'free_fire_uid': _members[i].uid.text.trim(),
+            'nickname': _members[i].apodo.text.trim(),
+          },
+      ];
+      final registration = await state.api.submitCaptainRegistration(
+        token,
+        teamName: _team.text.trim(),
+        cantonId: canton.id,
+        locationToken: locationToken,
+        phone: _phone.text.trim(),
+        members: members,
+      );
+      if (!mounted) return;
+      HapticFeedback.heavyImpact();
+      unawaited(state.refreshAccount());
+      await _showDone(registration.code);
+      if (mounted) navigator.pop(true);
+    } on RunaApiException catch (error) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _status = null;
+          _error = error.message;
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _status = null;
+          _error = 'No pudimos leer tu ubicación. Sal a un lugar abierto e inténtalo de nuevo.';
+        });
+      }
+    }
+  }
+
+  Future<void> _showDone(String code) async {
+    final link = 'https://runafire2026.com/inscripcion/$code';
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xff1d1a12),
+        title: const Text('¡Escuadra inscrita! 🔥', style: TextStyle(color: Colors.white)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Código de tu inscripción: $code', style: const TextStyle(color: RunaColors.gold, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 10),
+            Text('Comparte este enlace con tus jugadores para que se empadronen (vinculen su cuenta) en la app:',
+                style: TextStyle(color: Colors.white.withOpacity(0.85), height: 1.3)),
+            const SizedBox(height: 6),
+            SelectableText(link, style: const TextStyle(color: Colors.white)),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Clipboard.setData(ClipboardData(text: link));
+              ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('Enlace copiado')));
+            },
+            child: const Text('Copiar enlace', style: TextStyle(color: RunaColors.gold)),
+          ),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Listo', style: TextStyle(color: Colors.white))),
+        ],
+      ),
+    );
+  }
+
+  Widget _memberCard(int i) {
+    final m = _members[i];
+    final birth = m.birth;
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white.withOpacity(0.04),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: RunaColors.gold.withOpacity(0.25)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(i == 0 ? 'Tú · capitán' : 'Jugador ${i + 1}',
+              style: const TextStyle(color: RunaColors.gold, fontFamily: kDisplayFont, fontWeight: FontWeight.w700, fontSize: 14)),
+          const SizedBox(height: 8),
+          TextField(controller: m.nombres, style: const TextStyle(color: Colors.white), textCapitalization: TextCapitalization.words, decoration: _darkInput('Nombres')),
+          const SizedBox(height: 8),
+          TextField(controller: m.apellidos, style: const TextStyle(color: Colors.white), textCapitalization: TextCapitalization.words, decoration: _darkInput('Apellidos')),
+          const SizedBox(height: 8),
+          TextField(controller: m.cedula, style: const TextStyle(color: Colors.white), keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)], decoration: _darkInput('Cédula', hint: '10 dígitos')),
+          const SizedBox(height: 8),
+          InkWell(
+            onTap: () => _pickBirth(i),
+            child: InputDecorator(
+              decoration: _darkInput('Fecha de nacimiento', icon: CupertinoIcons.calendar),
+              child: Text(
+                birth == null ? 'Tocar para elegir' : '${birth.day.toString().padLeft(2, '0')}/${birth.month.toString().padLeft(2, '0')}/${birth.year}',
+                style: TextStyle(color: birth == null ? Colors.white54 : Colors.white),
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          TextField(controller: m.uid, style: const TextStyle(color: Colors.white), keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(13)], decoration: _darkInput('ID de Free Fire', hint: 'solo números')),
+          const SizedBox(height: 8),
+          TextField(controller: m.apodo, style: const TextStyle(color: Colors.white), inputFormatters: [LengthLimitingTextInputFormatter(40)], decoration: _darkInput('Apodo en el juego')),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final window = _window;
+    return Scaffold(
+      backgroundColor: RunaColors.ink,
+      appBar: AppBar(backgroundColor: RunaColors.ink, foregroundColor: Colors.white, title: const Text('Inscribir mi escuadra')),
+      body: window == null
+          ? Center(child: _error == null ? const CircularProgressIndicator(color: RunaColors.gold) : Padding(padding: const EdgeInsets.all(24), child: Text(_error!, style: const TextStyle(color: Color(0xffff8a80)))))
+          : !window.open
+              ? Padding(padding: const EdgeInsets.all(24), child: Text('Las inscripciones no están abiertas ahora.', style: TextStyle(color: Colors.white.withOpacity(0.8), height: 1.4)))
+              : SafeArea(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text('Llena los datos de tus 4 jugadores. Tú eres el capitán. Al enviar, comparte el enlace para que cada uno se empadrone en la app.',
+                            style: TextStyle(color: Colors.white.withOpacity(0.75), height: 1.35, fontSize: 13.5)),
+                        const SizedBox(height: 14),
+                        TextField(controller: _team, style: const TextStyle(color: Colors.white), inputFormatters: [LengthLimitingTextInputFormatter(40)], decoration: _darkInput('Nombre de la escuadra', icon: CupertinoIcons.flame)),
+                        const SizedBox(height: 10),
+                        DropdownButtonFormField<CantonOption>(
+                          value: _canton,
+                          dropdownColor: const Color(0xff1d1a12),
+                          style: const TextStyle(color: Colors.white),
+                          decoration: _darkInput('Cantón que representas', icon: CupertinoIcons.location),
+                          items: [for (final c in window.cantons) DropdownMenuItem(value: c, child: Text(c.name))],
+                          onChanged: (value) => setState(() => _canton = value),
+                        ),
+                        const SizedBox(height: 10),
+                        TextField(controller: _phone, style: const TextStyle(color: Colors.white), keyboardType: TextInputType.phone, inputFormatters: [FilteringTextInputFormatter.digitsOnly, LengthLimitingTextInputFormatter(10)], decoration: _darkInput('Celular del capitán', icon: CupertinoIcons.phone, hint: '09XXXXXXXX')),
+                        for (var i = 0; i < _count; i++) _memberCard(i),
+                        const SizedBox(height: 10),
+                        CheckboxListTile(
+                          value: _terms,
+                          onChanged: (v) => setState(() => _terms = v ?? false),
+                          activeColor: RunaColors.gold,
+                          checkColor: RunaColors.ink,
+                          contentPadding: EdgeInsets.zero,
+                          controlAffinity: ListTileControlAffinity.leading,
+                          title: Text('He leído y acepto los Términos, el Reglamento y la Política de privacidad (tratamiento de datos de toda la escuadra).',
+                              style: TextStyle(color: Colors.white.withOpacity(0.85), fontSize: 13.5, height: 1.3)),
+                        ),
+                        Wrap(spacing: 4, children: [
+                          for (final doc in const [
+                            ('Términos', '/inscripcion/terminos-y-condiciones'),
+                            ('Reglamento', '/reglamento'),
+                            ('Privacidad', '/privacidad'),
+                          ])
+                            TextButton.icon(
+                              style: TextButton.styleFrom(foregroundColor: RunaColors.gold, padding: const EdgeInsets.symmetric(horizontal: 8), visualDensity: VisualDensity.compact),
+                              icon: const Icon(CupertinoIcons.doc_text, size: 16),
+                              label: Text(doc.$1, style: const TextStyle(fontSize: 13, decoration: TextDecoration.underline, decorationColor: RunaColors.gold)),
+                              onPressed: () => openPortalPage(doc.$2),
+                            ),
+                        ]),
+                        if (_error != null)
+                          Padding(padding: const EdgeInsets.only(top: 6), child: Text(_error!, style: const TextStyle(color: Color(0xffff8a80), fontSize: 13))),
+                        if (_status != null)
+                          Padding(padding: const EdgeInsets.only(top: 6), child: Text(_status!, style: const TextStyle(color: RunaColors.gold, fontSize: 13))),
+                        const SizedBox(height: 12),
+                        FilledButton(
+                          style: FilledButton.styleFrom(backgroundColor: RunaColors.gold, foregroundColor: RunaColors.ink, padding: const EdgeInsets.symmetric(vertical: 14)),
+                          onPressed: _busy ? null : _submit,
+                          child: Text(_busy ? 'Enviando…' : 'Inscribir escuadra', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                        const SizedBox(height: 24),
+                      ],
+                    ),
+                  ),
+                ),
     );
   }
 }
