@@ -662,6 +662,30 @@ class RunaApi {
         'acepta_terminos': true,
       }))['escuadra']));
 
+  /// Inscribe una escuadra con los datos que el capitán llena de todos sus integrantes
+  /// (mismo flujo y validación que la web). Cada integrante se empadrona después con el
+  /// código de seguimiento de la inscripción. Cada `member`: role, first_names, last_names,
+  /// cedula, birth_date (YYYY-MM-DD), free_fire_uid, nickname.
+  Future<Registration> submitCaptainRegistration(
+    String token, {
+    required String teamName,
+    required int cantonId,
+    String? locationToken,
+    required String phone,
+    required List<Map<String, String>> members,
+  }) async {
+    final data = await _json('POST', '/yo/inscripciones', token: token, body: {
+      'team_name': teamName,
+      'location_id': cantonId,
+      if (locationToken != null && locationToken.isNotEmpty) 'location_token': locationToken,
+      'contact_phone': phone,
+      'consent': true,
+      'telegram_notice': true,
+      'members': members,
+    });
+    return registrationFrom(_map(data['inscripcion']));
+  }
+
   // --- Fotos y comprobantes -----------------------------------------------------
 
   /// Sube la foto del jugador (obligatoria para inscribirse). Devuelve el perfil actualizado.
