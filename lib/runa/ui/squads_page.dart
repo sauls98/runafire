@@ -1642,9 +1642,9 @@ class _RegisterSheetState extends State<_RegisterSheet> {
     return _sheetFrame(
       context,
       title: 'Inscribir ${widget.squad.name}',
-      subtitle: (window?.locationRequired ?? true)
+      subtitle: window == null ? 'Consultando los requisitos de inscripción…' : window.locationRequired
           ? 'El GPS confirma tu cantón y se usan los datos guardados de cada jugador.'
-          : 'Elige el cantón que representa tu escuadra; se usan los datos guardados de cada jugador.',
+          : 'Elige el cantón de tu escuadra. Si no aparece, selecciona «Otra provincia». Puedes inscribirte sin activar el GPS.',
       child: SingleChildScrollView(
         child: window == null
             ? Padding(

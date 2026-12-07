@@ -1,5 +1,5 @@
 /// VersiÃ³n de la app (mantener igual a `pubspec.yaml`). El servidor puede exigir una versiÃ³n mÃ­nima.
-const kAppVersion = '1.3.1';
+const kAppVersion = '1.3.2';
 
 /// true si [current] es anterior a [minimum] (formato 1.2.3; vacÃ­o = sin mÃ­nimo).
 bool isOlderVersion(String current, String minimum) {
