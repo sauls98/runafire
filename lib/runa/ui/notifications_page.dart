@@ -10,6 +10,7 @@ import '../theme.dart';
 import 'app_shell.dart';
 import 'cards.dart';
 import 'friends_page.dart';
+import 'links.dart';
 import 'squads_page.dart';
 import 'widgets.dart';
 
@@ -108,7 +109,38 @@ class NotificationsPage extends StatelessWidget {
                       borderColor: item.read ? RunaColors.line : RunaColors.gold.withOpacity(0.5),
                       onTap: () {
                         state.markActivityRead();
-                        if (item.type == 'support') {
+                        if (item.type == 'announcement') {
+                          final links = RegExp(r'https?://[^\s<>]+').allMatches(item.text)
+                              .map((match) => match.group(0)!).toSet();
+                          showDialog<void>(
+                            context: context,
+                            builder: (dialogContext) => AlertDialog(
+                              title: Text(item.title),
+                              scrollable: true,
+                              content: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  SelectableText(item.text),
+                                  for (final link in links)
+                                    TextButton.icon(
+                                      icon: const Icon(Icons.open_in_new),
+                                      label: Text('Abrir ${Uri.tryParse(link)?.host ?? 'enlace'}'),
+                                      onPressed: () async {
+                                        if (!await openExternalLink(link) && dialogContext.mounted) {
+                                          ScaffoldMessenger.of(dialogContext).showSnackBar(
+                                            const SnackBar(content: Text('No se pudo abrir el enlace.')),
+                                          );
+                                        }
+                                      },
+                                    ),
+                                ],
+                              ),
+                              actions: [
+                                TextButton(onPressed: () => Navigator.pop(dialogContext), child: const Text('Cerrar')),
+                              ],
+                            ),
+                          );
+                        } else if (item.type == 'support') {
                           openSupport(context);
                         } else if (item.type == 'room') {
                           ShellScope.go(context, RunaTab.room);
