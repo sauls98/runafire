@@ -162,10 +162,10 @@ class _PlayerPhotoPanelState extends State<PlayerPhotoPanel> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(has ? 'Tu foto de jugador' : 'Falta tu foto', style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white, fontSize: 15)),
+                Text(has ? 'Tu foto de jugador' : 'Foto de jugador (opcional)', style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white, fontSize: 15)),
                 const SizedBox(height: 3),
                 Text(
-                  'Obligatoria para inscribirte. Rostro de frente, bien iluminado y sin gafas oscuras. Solo la ve la organización.',
+                  'Opcional: puedes inscribirte sin ella. Si la subes: rostro de frente, bien iluminado y sin gafas oscuras. Solo la ve la organización.',
                   style: TextStyle(fontSize: 12.5, height: 1.35, color: Colors.white.withOpacity(0.7)),
                 ),
                 const SizedBox(height: 8),

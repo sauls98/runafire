@@ -449,7 +449,7 @@ class _Header extends StatelessWidget {
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
                           shape: BoxShape.circle,
-                          color: state.hasPlayerPhoto ? RunaColors.ink : RunaColors.danger,
+                          color: RunaColors.ink,
                           border: Border.all(color: RunaColors.paper, width: 2),
                         ),
                         child: const Icon(CupertinoIcons.camera_fill, size: 14, color: Colors.white),
@@ -1403,9 +1403,9 @@ class _EditProfileHub extends StatelessWidget {
                 _Row(
                   key: const ValueKey('player-photo'),
                   icon: CupertinoIcons.camera_fill,
-                  tint: state.hasPlayerPhoto ? RunaColors.ok : RunaColors.danger,
+                  tint: state.hasPlayerPhoto ? RunaColors.ok : RunaColors.gold,
                   title: 'Foto de jugador',
-                  detail: state.hasPlayerPhoto ? 'Lista' : 'Obligatoria',
+                  detail: state.hasPlayerPhoto ? 'Lista' : 'Opcional',
                   onTap: () => pick('photo'),
                 ),
                 _Row(

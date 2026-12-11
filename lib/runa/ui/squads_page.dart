@@ -82,6 +82,14 @@ class _SquadsPageState extends State<SquadsPage> {
     }
   }
 
+  /// El capitán cambia el nombre de su escuadra (en formación, inscrita o aprobada).
+  Future<void> _renameSquad(SquadInfo squad) async {
+    final name = await showDialog<String>(context: context, builder: (_) => _NameDialog(initial: squad.name, action: 'Guardar'));
+    if (name == null || name.trim().isEmpty || name.trim() == squad.name || !mounted) return;
+    final api = RunaScope.of(context).api;
+    await _run(() => api.renameSquad(_token, squad.id, name.trim()), done: 'Nombre actualizado');
+  }
+
   Future<void> _createSquad() async {
     final name = await showDialog<String>(context: context, builder: (_) => const _NameDialog());
     if (name == null || name.trim().isEmpty || !mounted) return;
@@ -119,8 +127,8 @@ class _SquadsPageState extends State<SquadsPage> {
                   if (!overview.myDataComplete)
                     _DarkNotice(
                       icon: CupertinoIcons.doc_text,
-                      title: overview.myMissing.length == 1 && overview.myMissing.first == 'foto' ? 'Sube tu foto para inscribirte' : 'Completa tus datos para inscribirte',
-                      text: 'Tu foto, nombres, cédula y fecha de nacimiento son obligatorios. Se guardan de forma privada: los demás jugadores solo ven tu apodo.${overview.myMissing.isEmpty ? '' : ' Falta: ${overview.myMissing.map(_missingLabel).join(', ')}.'}',
+                      title: 'Completa tus datos para inscribirte',
+                      text: 'Solo se necesita tu ID de Free Fire, tu apodo, tus nombres y tu cédula. La foto, los apellidos y la fecha de nacimiento son opcionales. Se guardan de forma privada: los demás jugadores solo ven tu apodo.${overview.myMissing.isEmpty ? '' : ' Falta: ${overview.myMissing.map(_missingLabel).join(', ')}.'}',
                       action: 'Completar mis datos',
                       onAction: () async {
                         final saved = await showPersonalDataSheet(context);
@@ -140,6 +148,7 @@ class _SquadsPageState extends State<SquadsPage> {
                   if (overview.forming case final squad?)
                     _SquadCard(
                       squad: squad,
+                      onRename: () => _renameSquad(squad),
                       onInvite: () async {
                         final invited = await showInviteSheet(context, squad);
                         if (invited == true) await _load();
@@ -171,6 +180,7 @@ class _SquadsPageState extends State<SquadsPage> {
                     for (final squad in overview.squads.where((s) => s.registered))
                       _RegisteredCard(
                         squad: squad,
+                        onRename: () => _renameSquad(squad),
                         onReplace: (member) async {
                           final done = await showReplaceSheet(context, squad, member);
                           if (done == true) await _load();
@@ -488,7 +498,9 @@ class _CreateSquadCard extends StatelessWidget {
 }
 
 class _SquadCard extends StatelessWidget {
-  const _SquadCard({required this.squad, required this.onInvite, required this.onRemove, required this.onRegister, required this.onRemovePending});
+  const _SquadCard({required this.squad, required this.onInvite, required this.onRemove, required this.onRegister, required this.onRemovePending, this.onRename});
+
+  final VoidCallback? onRename;
 
   final SquadInfo squad;
   final VoidCallback onInvite;
@@ -507,6 +519,13 @@ class _SquadCard extends StatelessWidget {
         children: [
           Row(children: [
             Expanded(child: Text(squad.name, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800, letterSpacing: -0.4))),
+            if (squad.canRename && onRename != null)
+              IconButton(
+                key: const ValueKey('rename-forming'),
+                tooltip: 'Cambiar nombre',
+                onPressed: onRename,
+                icon: const Icon(CupertinoIcons.pencil, size: 18, color: RunaColors.gold),
+              ),
             _StatusChip(label: '${squad.accepted}/${squad.slots}', color: squad.complete ? const Color(0xff7bd389) : const Color(0xffffcf4a)),
           ]),
           const SizedBox(height: 10),
@@ -536,7 +555,7 @@ class _SquadCard extends StatelessWidget {
                       ],
                     ]),
                     Text(
-                      [member.uid, if (member.accepted && !member.hasPlayerPhoto) 'falta su foto' else if (member.accepted && !member.dataComplete) 'faltan sus datos'].where((s) => s.isNotEmpty).join(' · '),
+                      [member.uid, if (member.accepted && !member.dataComplete) 'faltan sus datos'].where((s) => s.isNotEmpty).join(' · '),
                       style: TextStyle(color: Colors.white.withOpacity(0.6), fontSize: 12),
                     ),
                   ]),
@@ -615,7 +634,7 @@ class _SquadCard extends StatelessWidget {
   }
 }
 
-/// Alerta antes de inscribir: quién falta (no aceptó, no tiene la app, le faltan datos o la foto).
+/// Alerta antes de inscribir: quién falta (no aceptó, no tiene la app o le faltan ID, apodo, nombres o cédula).
 /// La escuadra no se puede inscribir hasta que todos estén completos.
 class _SquadReadiness extends StatelessWidget {
   const _SquadReadiness({required this.squad});
@@ -628,8 +647,7 @@ class _SquadReadiness extends StatelessWidget {
     final issues = <String>[
       for (final m in squad.members.where((m) => m.invited)) '${m.nickname}: aún no acepta la invitación',
       for (final p in squad.pending) '${p.nickname}: aún no tiene la app (debe entrar con su ID de Free Fire)',
-      for (final m in squad.members.where((m) => m.accepted && !m.hasPlayerPhoto)) '${m.isMe ? 'Tú' : m.nickname}: falta la foto del jugador',
-      for (final m in squad.members.where((m) => m.accepted && m.hasPlayerPhoto && !m.dataComplete)) '${m.isMe ? 'Tú' : m.nickname}: faltan nombres, cédula o fecha de nacimiento',
+      for (final m in squad.members.where((m) => m.accepted && !m.dataComplete)) '${m.isMe ? 'Tú' : m.nickname}: faltan sus nombres o su cédula',
       if (squad.freeSlots > 0) 'Faltan ${squad.freeSlots} ${squad.freeSlots == 1 ? 'jugador' : 'jugadores'} para completar la escuadra',
     ];
     if (issues.isEmpty) {
@@ -644,7 +662,7 @@ class _SquadReadiness extends StatelessWidget {
         child: const Row(children: [
           Icon(CupertinoIcons.checkmark_seal_fill, color: Color(0xff7bd389)),
           SizedBox(width: 10),
-          Expanded(child: Text('Todos los jugadores tienen sus datos y su foto: ¡lista para inscribir!', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
+          Expanded(child: Text('Todos los jugadores tienen sus datos: ¡lista para inscribir!', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w600))),
         ]),
       );
     }
@@ -669,7 +687,7 @@ class _SquadReadiness extends StatelessWidget {
             child: Text('• $issue', style: TextStyle(color: Colors.white.withOpacity(0.82), fontSize: 13, height: 1.3)),
           ),
         const SizedBox(height: 6),
-        Text('Cada jugador completa sus datos y su foto desde su propio perfil en la app. Se actualiza solo al deslizar hacia abajo.',
+        Text('Cada jugador pone sus nombres y su cédula desde su propio perfil en la app (la foto es opcional). Se actualiza solo al deslizar hacia abajo.',
             style: TextStyle(color: Colors.white.withOpacity(0.55), fontSize: 12)),
       ]),
     );
@@ -677,7 +695,9 @@ class _SquadReadiness extends StatelessWidget {
 }
 
 class _RegisteredCard extends StatelessWidget {
-  const _RegisteredCard({required this.squad, required this.onReplace, required this.onCancelReplace});
+  const _RegisteredCard({required this.squad, required this.onReplace, required this.onCancelReplace, this.onRename});
+
+  final VoidCallback? onRename;
 
   final SquadInfo squad;
   final ValueChanged<SquadMemberInfo> onReplace;
@@ -701,7 +721,14 @@ class _RegisteredCard extends StatelessWidget {
               Text('Inscrita · código ${squad.trackingCode ?? '—'}', style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 13)),
             ]),
           ),
-          if (changes != null) _StatusChip(label: 'Cambios ${changes.left}/${changes.max}', color: changes.left > 0 ? RunaColors.gold : Colors.white54),
+          if (squad.canRename && onRename != null)
+            IconButton(
+              key: const ValueKey('rename-registered'),
+              tooltip: 'Cambiar nombre',
+              onPressed: onRename,
+              icon: const Icon(CupertinoIcons.pencil, size: 18, color: RunaColors.gold),
+            ),
+          if (changes != null && !changes.unlimited) _StatusChip(label: 'Cambios ${changes.left}/${changes.max}', color: changes.left > 0 ? RunaColors.gold : Colors.white54),
         ]),
         const SizedBox(height: 12),
         for (final member in squad.members.where((m) => m.accepted || m.invited))
@@ -807,7 +834,7 @@ class _ReplaceSheetState extends State<_ReplaceSheet> {
       final inSquad = widget.squad.members.map((m) => m.playerId).toSet();
       setState(() {
         _hits = result.players.where((p) => !inSquad.contains(p.id)).toList();
-        _message = _hits.isEmpty ? 'No encontramos jugadores con la app. El que entra debe tener la app, su ID, sus datos y su foto.' : null;
+        _message = _hits.isEmpty ? 'No encontramos jugadores con la app. El que entra debe tener la app, su ID, su apodo, sus nombres y su cédula.' : null;
         _searching = false;
       });
     } on RunaApiException catch (error) {
@@ -844,8 +871,10 @@ class _ReplaceSheetState extends State<_ReplaceSheet> {
     return _sheetFrame(
       context,
       title: 'Cambiar a ${widget.outgoing.nickname}',
-      subtitle: 'Elige quién entra en su lugar. Te ${left == 1 ? 'queda 1 cambio' : 'quedan $left cambios'}. '
-          'El cambio se hace cuando el nuevo jugador acepte; si rechaza, no se gasta el cambio.',
+      subtitle: (widget.squad.changes?.unlimited ?? false)
+          ? 'Elige quién entra en su lugar. El cambio se hace cuando el nuevo jugador acepte.'
+          : 'Elige quién entra en su lugar. Te ${left == 1 ? 'queda 1 cambio' : 'quedan $left cambios'}. '
+              'El cambio se hace cuando el nuevo jugador acepte; si rechaza, no se gasta el cambio.',
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -957,14 +986,17 @@ class _BannerSection extends StatelessWidget {
 }
 
 class _NameDialog extends StatefulWidget {
-  const _NameDialog();
+  const _NameDialog({this.initial = '', this.action = 'Crear'});
+
+  final String initial;
+  final String action;
 
   @override
   State<_NameDialog> createState() => _NameDialogState();
 }
 
 class _NameDialogState extends State<_NameDialog> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initial);
 
   @override
   void dispose() {
@@ -984,7 +1016,7 @@ class _NameDialogState extends State<_NameDialog> {
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(context, _controller.text), child: const Text('Crear')),
+          FilledButton(onPressed: () => Navigator.pop(context, _controller.text), child: Text(widget.action)),
         ],
       );
 }
@@ -1445,10 +1477,7 @@ class _PersonalDataSheetState extends State<_PersonalDataSheet> {
   }
 
   Future<void> _save() async {
-    if (!(_form.currentState?.validate() ?? false) || _birth == null) {
-      setState(() => _error = _birth == null ? 'Elige tu fecha de nacimiento.' : null);
-      return;
-    }
+    if (!(_form.currentState?.validate() ?? false)) return;
     final state = RunaScope.of(context);
     final navigator = Navigator.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -1463,7 +1492,7 @@ class _PersonalDataSheetState extends State<_PersonalDataSheet> {
         firstNames: _names.text.trim(),
         lastNames: _lastNames.text.trim(),
         cedula: _cedula.text.trim(),
-        birthDate: '${_birth!.year}-${two(_birth!.month)}-${two(_birth!.day)}',
+        birthDate: _birth == null ? '' : '${_birth!.year}-${two(_birth!.month)}-${two(_birth!.day)}',
       );
       HapticFeedback.mediumImpact();
       navigator.pop(true);
@@ -1495,7 +1524,7 @@ class _PersonalDataSheetState extends State<_PersonalDataSheet> {
               const SizedBox(height: 14),
               TextFormField(controller: _names, style: const TextStyle(color: Colors.white), decoration: _darkInput('Nombres', icon: CupertinoIcons.person), validator: required),
               const SizedBox(height: 10),
-              TextFormField(controller: _lastNames, style: const TextStyle(color: Colors.white), decoration: _darkInput('Apellidos', icon: CupertinoIcons.person_2), validator: required),
+              TextFormField(controller: _lastNames, style: const TextStyle(color: Colors.white), decoration: _darkInput('Apellidos (opcional)', icon: CupertinoIcons.person_2)),
               const SizedBox(height: 10),
               TextFormField(
                 controller: _cedula,
@@ -1510,7 +1539,7 @@ class _PersonalDataSheetState extends State<_PersonalDataSheet> {
                 onTap: _pickDate,
                 borderRadius: BorderRadius.circular(16),
                 child: InputDecorator(
-                  decoration: _darkInput('Fecha de nacimiento', icon: CupertinoIcons.calendar),
+                  decoration: _darkInput('Fecha de nacimiento (opcional)', icon: CupertinoIcons.calendar),
                   child: Text(
                     _birth == null ? 'Elegir fecha' : '${_birth!.day.toString().padLeft(2, '0')}/${_birth!.month.toString().padLeft(2, '0')}/${_birth!.year}',
                     style: TextStyle(color: _birth == null ? Colors.white54 : Colors.white),

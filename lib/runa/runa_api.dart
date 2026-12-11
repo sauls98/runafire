@@ -172,15 +172,16 @@ class RunaApi {
   Future<Map<String, Object?>> updatePersonalData(
     String token, {
     required String firstNames,
-    required String lastNames,
     required String cedula,
-    required String birthDate,
+    String lastNames = '',
+    String birthDate = '',
   }) =>
       _json('PUT', '/yo/perfil', token: token, body: {
         'nombres': firstNames,
-        'apellidos': lastNames,
         'cedula': cedula,
-        'fecha_nacimiento': birthDate,
+        // Opcionales (inscripción rápida): solo se envían si el jugador los puso.
+        if (lastNames.isNotEmpty) 'apellidos': lastNames,
+        if (birthDate.isNotEmpty) 'fecha_nacimiento': birthDate,
       });
 
   // --- Descubrir (tipo Tinder) y fotos del perfil social ---------------------------
@@ -606,6 +607,10 @@ class RunaApi {
   Future<SquadInfo> createSquad(String token, String name) async =>
       SquadInfo.fromJson(_map((await _json('POST', '/escuadras', token: token, body: {'nombre': name}))['escuadra']));
 
+  /// El capitán cambia el nombre de la escuadra (también inscrita o aprobada).
+  Future<SquadInfo> renameSquad(String token, int squadId, String name) async =>
+      SquadInfo.fromJson(_map((await _json('PATCH', '/escuadras/$squadId', token: token, body: {'nombre': name}))['escuadra']));
+
   Future<SquadInfo> invitePlayer(String token, int squadId, int playerId) async =>
       SquadInfo.fromJson(_map((await _json('POST', '/escuadras/$squadId/invitar', token: token, body: {'jugador_id': playerId}))['escuadra']));
 
@@ -664,7 +669,7 @@ class RunaApi {
 
   // --- Fotos y comprobantes -----------------------------------------------------
 
-  /// Sube la foto del jugador (obligatoria para inscribirse). Devuelve el perfil actualizado.
+  /// Sube la foto del jugador (opcional para inscribirse). Devuelve el perfil actualizado.
   Future<Map<String, Object?>> uploadPlayerPhoto(String token, Uint8List bytes, {String filename = 'foto.jpg'}) async =>
       _map((await _upload('/yo/foto', token: token, field: 'foto', bytes: bytes, filename: filename))['jugador']);
 

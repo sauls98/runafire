@@ -33,7 +33,7 @@ class SquadMemberInfo {
   final bool isMe;
   final String? photo;
 
-  /// Subió su foto de jugador (obligatoria para inscribir la escuadra).
+  /// Subió su foto de jugador (opcional desde la inscripción rápida).
   final bool hasPlayerPhoto;
 
   bool get isCaptain => role == 'captain';
@@ -85,6 +85,7 @@ class SquadInfo {
     required this.readyToRegister,
     required this.canInvite,
     required this.members,
+    this.canRename = false,
     this.captainName = '',
     this.trackingCode,
     this.banner,
@@ -108,6 +109,9 @@ class SquadInfo {
   final bool complete;
   final bool readyToRegister;
   final bool canInvite;
+
+  /// El capitán puede cambiar el nombre (en formación, inscrita o aprobada).
+  final bool canRename;
   final List<SquadMemberInfo> members;
   final List<PendingInviteInfo> pending;
   final String captainName;
@@ -127,6 +131,7 @@ class SquadInfo {
       complete: raw['completa'] == true,
       readyToRegister: raw['lista_para_inscribir'] == true,
       canInvite: raw['puede_invitar'] == true,
+      canRename: raw['puede_renombrar'] == true,
       captainName: _s(raw['capitan']),
       trackingCode: registration is Map ? _s(registration['codigo']) : null,
       changes: raw['cambios'] is Map ? SquadChanges.fromJson((raw['cambios'] as Map).cast<String, Object?>()) : null,
@@ -159,6 +164,9 @@ class SquadChanges {
   final bool canChange;
   final bool waiting;
   final String note;
+
+  /// Sin tope práctico de cambios (el servidor manda un máximo alto): no se muestra el contador.
+  bool get unlimited => max >= 50;
 
   factory SquadChanges.fromJson(Map<String, Object?> raw) => SquadChanges(
         used: (raw['usados'] as num?)?.toInt() ?? 0,
